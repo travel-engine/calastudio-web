@@ -1,5 +1,5 @@
 // App (push) class reminder lead times, studio default and per class (spec 07 §7.7).
-// The API accepts 30–1440 minutes; it skips any that would arrive between 9pm and 7am.
+// The API accepts 30–1440 minutes.
 export const APP_REMINDER_CHOICES = [
   { minutes: 30, label: '30 minutes before' },
   { minutes: 60, label: '1 hour before' },

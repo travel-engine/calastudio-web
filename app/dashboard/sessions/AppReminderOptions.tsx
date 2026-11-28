@@ -11,4 +11,4 @@ export function AppReminderOptions({ current }: { current: string }) {
   )
 }
 
-export const APP_REMINDER_HINT = 'When the app notification goes, for members who have them on. Separate from the reminder email. Not sent between 9pm and 7am.'
+export const APP_REMINDER_HINT = 'When the app notification goes, for members who have them on. Separate from the reminder email.'

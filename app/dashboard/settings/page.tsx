@@ -1051,7 +1051,7 @@ function SettingsPageContent() {
                             {appReminderOptions(parseInt(form.pushReminderMinutes, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
                           </select>
                           <span style={{ fontSize: 13, color: color.muted, lineHeight: 1.4 }}>
-                            Before each class, separate from the reminder email. Not sent between 9pm and 7am. Classes can set their own time.
+                            Before each class, separate from the reminder email. Classes can set their own time.
                           </span>
                         </div>
                       )}
