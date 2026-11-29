@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Share, SquarePlus, Smartphone, X } from 'lucide-react'
+import { Smartphone, X } from 'lucide-react'
+import IosInstallSteps from './IosInstallSteps'
 import { installMode, promptInstall, startInstallCapture, subscribeInstall, type InstallMode } from '@/lib/installPrompt'
 
 // Mounted once in the studio layout: starts listening for the browser's install event as early as
@@ -78,11 +79,7 @@ export default function InstallAppPrompt({ studioSlug, studioName }: { studioSlu
       </div>
 
       {mode === 'ios' && showSteps && (
-        <ol style={{ margin: '0 0 0 34px', paddingLeft: 20, fontSize: 14, lineHeight: 1.6, color: 'var(--text-body)' }}>
-          <li>Tap <Share size={15} aria-label="Share" style={{ verticalAlign: '-2px' }} /> <strong>Share</strong> in Safari&rsquo;s toolbar.</li>
-          <li>Scroll down and tap <SquarePlus size={15} aria-hidden style={{ verticalAlign: '-2px' }} /> <strong>Add to Home Screen</strong>.</li>
-          <li>Tap <strong>Add</strong>.</li>
-        </ol>
+        <IosInstallSteps style={{ marginLeft: 34 }} />
       )}
 
       <button type="button" onClick={install} style={{

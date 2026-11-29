@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Bell, BellOff, Share, X } from 'lucide-react'
+import { Bell, BellOff, X } from 'lucide-react'
+import IosInstallSteps from '../IosInstallSteps'
 import {
   type PushPreferences, type PushPrefKey, type PushSupport,
   currentSubscription, fetchPublicKey, permission, pushSupport, rememberPushOrg,
@@ -157,10 +158,12 @@ export default function PushSettings({ variant, api, apiUrl, orgId, studioSlug, 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Get class reminders on this phone</div>
           {state.support === 'install-first' ? (
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--text-meta)', lineHeight: 1.45 }}>
-              Add this app to your Home Screen first: tap <Share size={14} aria-label="Share" style={{ verticalAlign: '-2px' }} /> <strong>Share</strong>,
-              then <strong>Add to Home Screen</strong>. Open it from there to turn on notifications.
-            </p>
+            <>
+              <p style={{ margin: '4px 0 8px', fontSize: 14, color: 'var(--text-meta)', lineHeight: 1.45 }}>
+                Add this app to your Home Screen first, then open it from there to turn on notifications.
+              </p>
+              <IosInstallSteps notifications />
+            </>
           ) : (
             <>
               <p style={{ margin: '4px 0 10px', fontSize: 14, color: 'var(--text-meta)', lineHeight: 1.45 }}>
@@ -186,11 +189,13 @@ export default function PushSettings({ variant, api, apiUrl, orgId, studioSlug, 
       <h3 id="push-heading" style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: 'var(--ink)' }}>Notifications</h3>
 
       {state.support === 'install-first' ? (
-        <p style={pStyle}>
-          To get notifications on an iPhone or iPad, add this app to your Home Screen: tap{' '}
-          <Share size={14} aria-label="Share" style={{ verticalAlign: '-2px' }} /> <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
-          Open it from there and turn them on here. You&apos;ll still get emails either way.
-        </p>
+        <>
+          <p style={pStyle}>
+            To get notifications on an iPhone or iPad, add this app to your Home Screen, then open it from there and turn them on here.
+            You&apos;ll still get emails either way.
+          </p>
+          <IosInstallSteps notifications style={{ marginTop: 8 }} />
+        </>
       ) : state.perm === 'denied' ? (
         <p style={pStyle}>
           Notifications are blocked for this app. To get them, allow notifications for it in your phone or browser settings, then come back here.
