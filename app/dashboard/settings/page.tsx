@@ -14,6 +14,7 @@ import BillingTab from './BillingTab'
 import WidgetTab from './WidgetTab'
 import type { ThemeKey } from '@/lib/studioTheme'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
+import { appReminderOptions } from '@/lib/appReminder'
 import { Button, Chip, Modal, alertStyle, PageHeader, Toggle, buttonStyle, cardStyle, controlStyle, smallCapsStyle } from '@/app/components/admin'
 import ui from '@/app/components/admin/admin.module.css'
 import styles from '@/app/dashboard/dashboard.module.css'
@@ -95,7 +96,7 @@ type FormState = {
   // Emails to the studio's own address when a member does something (spec 07 §7.3, studio-facing).
   notifyMemberRegistered: boolean; notifyPassPurchased: boolean; notifyBookingCreated: boolean; notifyBookingCancelled: boolean
   // Push notifications to members' phones (spec 07 §7.10). null = the API doesn't have them yet.
-  memberPushEnabled: boolean | null
+  memberPushEnabled: boolean | null; lockInPromptsEnabled: boolean | null; pushReminderMinutes: string
 }
 type Key = keyof FormState
 
@@ -115,7 +116,7 @@ const EMPTY_FORM: FormState = {
   guestsEnabled: false, guestMaxPerBooking: '1', guestCreditsCost: '1',
   passExpiryDays: null,
   notifyMemberRegistered: true, notifyPassPurchased: true, notifyBookingCreated: true, notifyBookingCancelled: true,
-  memberPushEnabled: null,
+  memberPushEnabled: null, lockInPromptsEnabled: null, pushReminderMinutes: '120',
 }
 
 // Which fields each card saves. Every save still sends the whole organisation (see saveSection).
@@ -125,7 +126,7 @@ const SECTION_KEYS = {
   policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited'],
   guests: ['guestsEnabled', 'guestMaxPerBooking', 'guestCreditsCost'],
   reminders: ['passExpiryDays'],
-  push: ['memberPushEnabled'],
+  push: ['memberPushEnabled', 'lockInPromptsEnabled', 'pushReminderMinutes'],
   notifications: ['notifyMemberRegistered', 'notifyPassPurchased', 'notifyBookingCreated', 'notifyBookingCancelled'],
   waiver: ['liabilityWaiverRequired'],
   tax: ['taxEnabled', 'taxLabel', 'taxRegistrationNumber'],
@@ -193,8 +194,9 @@ function orgBody(f: FormState) {
     notify_studio_on_booking_cancelled: f.notifyBookingCancelled,
     ...(f.passExpiryDays ? { pass_expiry_reminder_days: expiryDays(f.passExpiryDays) } : {}),
     ...(f.memberPushEnabled !== null
-      ? { member_push_enabled: f.memberPushEnabled }
+      ? { member_push_enabled: f.memberPushEnabled, push_reminder_minutes: Number.isNaN(parseInt(f.pushReminderMinutes, 10)) ? 120 : parseInt(f.pushReminderMinutes, 10) }
       : {}),
+    ...(f.lockInPromptsEnabled !== null ? { lock_in_prompts_enabled: f.lockInPromptsEnabled } : {}),
   }
 }
 
@@ -423,6 +425,8 @@ function SettingsPageContent() {
           ? [0, 1, 2].map(i => (org.pass_expiry_reminder_days[i] != null ? String(org.pass_expiry_reminder_days[i]) : ''))
           : null,
         memberPushEnabled: typeof org.member_push_enabled === 'boolean' ? org.member_push_enabled : null,
+        lockInPromptsEnabled: typeof org.lock_in_prompts_enabled === 'boolean' ? org.lock_in_prompts_enabled : null,
+        pushReminderMinutes: String(org.push_reminder_minutes ?? 120),
       }
       setForm(loaded)
       setSavedForm(loaded)
@@ -977,7 +981,7 @@ function SettingsPageContent() {
                   {sectionCard('policy', 'Booking policy', 'Studio-wide defaults. Individual sessions can override them.', (
                     <>
                       <div className={styles.formGrid} style={grid2}>
-                        <Field label="Cancellation window (hours)" htmlFor="f-cancel" hint="Members can cancel free of charge up to this many hours before a class. Each booking gets one reminder, 1 hour before this cutoff. Classes can set their own window.">
+                        <Field label="Cancellation window (hours)" htmlFor="f-cancel" hint="Members can cancel free of charge up to this many hours before a class. Each booking gets one reminder email, 1 hour before this cutoff. Classes can set their own window.">
                           <Input id="f-cancel" type="number" min="0" value={form.cancellationHours} onChange={e => update('cancellationHours', e.target.value)} />
                         </Field>
                         <Field label="Booking closes (hours before)" htmlFor="f-minadv" hint="Members can't book a class starting sooner than this.">
@@ -1036,9 +1040,30 @@ function SettingsPageContent() {
                         <Toggle checked={!!form.memberPushEnabled} onChange={v => update('memberPushEnabled', v)}
                           label="Let members turn on notifications" />
                         <span style={{ fontSize: 13, color: color.muted, lineHeight: 1.4, paddingLeft: 54 }}>
-                          A waitlist spot opening, class reminders, a class cancelled or changed, and passes or payments that need attention. Members choose which ones they get. Class reminders go 1 hour before the cancellation cutoff (1 hour before class if there’s no cutoff), the same as the reminder email.
+                          A waitlist spot opening, class reminders, a class cancelled or changed, and passes or payments that need attention. Members choose which ones they get.
                         </span>
                       </div>
+                      {form.memberPushEnabled && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <label htmlFor="f-push-reminder" style={{ fontSize: 14, fontWeight: 600 }}>App reminder</label>
+                          <select id="f-push-reminder" value={form.pushReminderMinutes} onChange={e => update('pushReminderMinutes', e.target.value)}
+                            style={{ ...controlStyle, width: 'auto', maxWidth: 260 }}>
+                            {appReminderOptions(parseInt(form.pushReminderMinutes, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
+                          </select>
+                          <span style={{ fontSize: 13, color: color.muted, lineHeight: 1.4 }}>
+                            Before each class, separate from the reminder email. Classes can set their own time.
+                          </span>
+                        </div>
+                      )}
+                      {form.memberPushEnabled && form.lockInPromptsEnabled !== null && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          <Toggle checked={!!form.lockInPromptsEnabled} onChange={v => update('lockInPromptsEnabled', v)}
+                            label="Offer the next class after each class" />
+                          <span style={{ fontSize: 13, color: color.muted, lineHeight: 1.4, paddingLeft: 54 }}>
+                            10 minutes after a class ends, members get “Lock in next week?” with a Book it button. Only when the next class has space and they aren’t already booked.
+                          </span>
+                        </div>
+                      )}
                     </>
                   ), 'push')}
 

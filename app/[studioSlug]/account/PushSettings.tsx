@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Bell, BellOff, Share, X } from 'lucide-react'
+import { Bell, BellOff, X } from 'lucide-react'
+import IosInstallSteps from '../IosInstallSteps'
 import {
   type PushPreferences, type PushPrefKey, type PushSupport,
   currentSubscription, fetchPublicKey, permission, pushSupport, rememberPushOrg,
@@ -18,6 +19,7 @@ const TYPES: { key: PushPrefKey; label: string; hint: string }[] = [
   { key: 'reminders', label: 'Class reminders', hint: "Before each class you've booked" },
   { key: 'class_changes', label: 'Class cancelled or changed', hint: 'Time, teacher or cancellation' },
   { key: 'account', label: 'Passes and payments', hint: "Credits about to expire, a payment that didn't go through" },
+  { key: 'booking_suggestions', label: 'Book the next class', hint: 'After a class, an offer to book the next one' },
 ]
 
 const dismissKey = (slug: string) => `cs-push-prompt-dismissed:${slug}`
@@ -130,7 +132,7 @@ export default function PushSettings({ variant, api, apiUrl, orgId, studioSlug, 
     setError('')
     const res = await api('/members/me/push-preferences', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ waitlist: next.waitlist, reminders: next.reminders, class_changes: next.class_changes, account: next.account }),
+      body: JSON.stringify({ waitlist: next.waitlist, reminders: next.reminders, class_changes: next.class_changes, account: next.account, booking_suggestions: next.booking_suggestions }),
     }).catch(() => null)
     if (res?.ok) {
       const saved: PushPreferences = await res.json().catch(() => next)
@@ -156,10 +158,12 @@ export default function PushSettings({ variant, api, apiUrl, orgId, studioSlug, 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Get class reminders on this phone</div>
           {state.support === 'install-first' ? (
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--text-meta)', lineHeight: 1.45 }}>
-              Add this app to your Home Screen first: tap <Share size={14} aria-label="Share" style={{ verticalAlign: '-2px' }} /> <strong>Share</strong>,
-              then <strong>Add to Home Screen</strong>. Open it from there to turn on notifications.
-            </p>
+            <>
+              <p style={{ margin: '4px 0 8px', fontSize: 14, color: 'var(--text-meta)', lineHeight: 1.45 }}>
+                Add this app to your Home Screen first, then open it from there to turn on notifications.
+              </p>
+              <IosInstallSteps notifications />
+            </>
           ) : (
             <>
               <p style={{ margin: '4px 0 10px', fontSize: 14, color: 'var(--text-meta)', lineHeight: 1.45 }}>
@@ -185,11 +189,13 @@ export default function PushSettings({ variant, api, apiUrl, orgId, studioSlug, 
       <h3 id="push-heading" style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, color: 'var(--ink)' }}>Notifications</h3>
 
       {state.support === 'install-first' ? (
-        <p style={pStyle}>
-          To get notifications on an iPhone or iPad, add this app to your Home Screen: tap{' '}
-          <Share size={14} aria-label="Share" style={{ verticalAlign: '-2px' }} /> <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
-          Open it from there and turn them on here. You&apos;ll still get emails either way.
-        </p>
+        <>
+          <p style={pStyle}>
+            To get notifications on an iPhone or iPad, add this app to your Home Screen, then open it from there and turn them on here.
+            You&apos;ll still get emails either way.
+          </p>
+          <IosInstallSteps notifications style={{ marginTop: 8 }} />
+        </>
       ) : state.perm === 'denied' ? (
         <p style={pStyle}>
           Notifications are blocked for this app. To get them, allow notifications for it in your phone or browser settings, then come back here.
@@ -208,7 +214,8 @@ export default function PushSettings({ variant, api, apiUrl, orgId, studioSlug, 
         <>
           <p style={pStyle}>On for this phone. Choose what you&apos;d like to hear about:</p>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 8 }}>
-            {TYPES.map(t => (
+            {/* Only the kinds this API knows about (booking_suggestions is newer). */}
+            {TYPES.filter(t => typeof state.prefs[t.key] === 'boolean').map(t => (
               <label key={t.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--line)', cursor: 'pointer' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>{t.label}</div>

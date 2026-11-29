@@ -13,6 +13,7 @@ import { formatClock, formatShortDate, formatWhen } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { studioUrl } from '@/lib/seo'
 import DurationPicker, { durationProblem, formatDuration } from '@/app/components/DurationPicker'
+import { AppReminderOptions, APP_REMINDER_HINT } from '../AppReminderOptions'
 import { GuestOverrideOptions, guestOverrideFrom, guestOverridePayload, useStudioGuestDefaults, type GuestOverride } from '../GuestOverride'
 import EarlyBirdFields, { EMPTY_EARLY_BIRD, earlyBirdFromSession, earlyBirdPayload, earlyBirdProblem, type EarlyBirdForm } from '../EarlyBirdFields'
 import { color, radius, space, tabularNums } from '@/lib/ui/tokens'
@@ -135,6 +136,7 @@ export default function EditSessionPage() {
     visibility: 'public',
     bookingAccessMode: 'open',
     cancellationHours: '', // blank = studio default (Settings → Booking policy)
+    pushReminder: '', // app reminder minutes; blank = studio default (Settings → Member notifications)
     bookingWindowDays: '',
     minAdvanceBookingHours: '',
     taxRateOverride: '',
@@ -257,6 +259,7 @@ export default function EditSessionPage() {
         visibility: s.visibility ?? 'public',
         bookingAccessMode: s.booking_access_mode ?? 'open',
         cancellationHours: s.cancellation_hours?.toString() ?? '',
+        pushReminder: s.push_reminder_minutes?.toString() ?? '',
         bookingWindowDays: s.booking_window_days?.toString() ?? '',
         minAdvanceBookingHours: s.min_advance_booking_hours?.toString() ?? '',
         taxRateOverride: s.tax_rate_override?.toString() ?? '',
@@ -410,6 +413,7 @@ export default function EditSessionPage() {
       recurrence_end_date: form.isRecurring && form.recurrenceEndMode === 'date' && form.recurrenceEndDate ? form.recurrenceEndDate : null,
       recurrence_count: form.isRecurring && form.recurrenceEndMode === 'count' && form.recurrenceCount ? parseInt(form.recurrenceCount) : null,
       cancellation_hours: form.cancellationHours !== '' ? parseInt(form.cancellationHours, 10) : null,
+      push_reminder_minutes: form.pushReminder !== '' ? parseInt(form.pushReminder, 10) : null,
       booking_window_days: form.bookingWindowDays ? parseInt(form.bookingWindowDays) : null,
       min_advance_booking_hours: form.minAdvanceBookingHours ? parseInt(form.minAdvanceBookingHours) : null,
       tax_rate_override: form.taxRateOverride ? parseFloat(form.taxRateOverride) : null,
@@ -1014,6 +1018,14 @@ export default function EditSessionPage() {
                 value={form.minAdvanceBookingHours}
                 onChange={e => update('minAdvanceBookingHours', e.target.value)}
               />
+            </Field>
+          </div>
+
+          <div className={styles.formGrid} style={{ gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <Field label="App reminder" hint={APP_REMINDER_HINT}>
+              <Select value={form.pushReminder} onChange={e => update('pushReminder', e.target.value)}>
+                <AppReminderOptions current={form.pushReminder} studioDefault={guestDefaults?.appReminder} />
+              </Select>
             </Field>
           </div>
 
