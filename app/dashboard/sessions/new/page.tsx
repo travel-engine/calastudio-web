@@ -14,6 +14,7 @@ import { Breadcrumb, Button, CheckRow, PageHeader, alertStyle, buttonStyle, card
   SelectInput as Select, TextArea as Textarea, FormSection as SectionHeader, ChoiceGroup as ToggleGroup } from '@/app/components/admin'
 import DurationPicker, { durationProblem } from '@/app/components/DurationPicker'
 import { GuestOverrideOptions, guestOverrideFrom, guestOverridePayload, type GuestOverride, type StudioGuestDefaults } from '../GuestOverride'
+import { AppReminderOptions, APP_REMINDER_HINT } from '../AppReminderOptions'
 import EarlyBirdFields, { EMPTY_EARLY_BIRD, earlyBirdPayload, earlyBirdProblem, type EarlyBirdForm } from '../EarlyBirdFields'
 import ui from '@/app/components/admin/admin.module.css'
 import styles from '@/app/dashboard/dashboard.module.css'
@@ -67,6 +68,7 @@ function NewSessionPageContent() {
     visibility: 'public',
     bookingAccessMode: 'open',
     cancellationHours: '', // blank = studio default (Settings → Booking policy)
+    pushReminder: '', // app reminder minutes; blank = studio default (Settings → Member notifications)
     bookingWindowDays: '',
     minAdvanceBookingHours: '',
     taxRateOverride: '',
@@ -94,7 +96,7 @@ function NewSessionPageContent() {
       const roles: string[] = ctx.roles
       setRoles(roles)
       setTimeZone(org.timezone ?? null)
-      setGuestDefaults({ enabled: !!org.guest_bookings_enabled, max: org.guest_max_per_booking ?? 1 })
+      setGuestDefaults({ enabled: !!org.guest_bookings_enabled, max: org.guest_max_per_booking ?? 1, appReminder: org.push_reminder_minutes ?? null })
       // A new session is priced in the studio's currency (a copy keeps the source session's).
       if (!copyId) setForm(prev => ({ ...prev, currency: org.currency ?? prev.currency }))
 
@@ -171,6 +173,7 @@ function NewSessionPageContent() {
         visibility: 'draft',
         bookingAccessMode: s.booking_access_mode ?? 'open',
         cancellationHours: s.cancellation_hours?.toString() ?? '',
+        pushReminder: s.push_reminder_minutes?.toString() ?? '',
         bookingWindowDays: s.booking_window_days?.toString() ?? '',
         minAdvanceBookingHours: s.min_advance_booking_hours?.toString() ?? '',
         taxRateOverride: s.tax_rate_override?.toString() ?? '',
@@ -323,6 +326,7 @@ function NewSessionPageContent() {
           visibility: form.visibility,
           booking_access_mode: form.bookingAccessMode,
           cancellation_hours: form.cancellationHours !== '' ? parseInt(form.cancellationHours, 10) : null,
+          push_reminder_minutes: form.pushReminder !== '' ? parseInt(form.pushReminder, 10) : null,
           booking_window_days: form.bookingWindowDays ? parseInt(form.bookingWindowDays) : null,
           min_advance_booking_hours: form.minAdvanceBookingHours ? parseInt(form.minAdvanceBookingHours) : null,
           tax_rate_override: form.taxRateOverride ? parseFloat(form.taxRateOverride) : null,
@@ -594,6 +598,14 @@ function NewSessionPageContent() {
               </Field>
               <Field label="Minimum advance booking (hours)" hint="How close to the start time a booking can still be made.">
                 <Input type="number" min="0" placeholder="Studio default" value={form.minAdvanceBookingHours} onChange={e => update('minAdvanceBookingHours', e.target.value)} />
+              </Field>
+            </div>
+
+            <div className={styles.formGrid} style={{ gridTemplateColumns: '1fr 1fr', gap: space.formGap }}>
+              <Field label="App reminder" hint={APP_REMINDER_HINT}>
+                <Select value={form.pushReminder} onChange={e => update('pushReminder', e.target.value)}>
+                  <AppReminderOptions current={form.pushReminder} studioDefault={guestDefaults?.appReminder} />
+                </Select>
               </Field>
             </div>
 
