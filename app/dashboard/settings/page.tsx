@@ -194,7 +194,7 @@ function orgBody(f: FormState) {
     notify_studio_on_booking_cancelled: f.notifyBookingCancelled,
     ...(f.passExpiryDays ? { pass_expiry_reminder_days: expiryDays(f.passExpiryDays) } : {}),
     ...(f.memberPushEnabled !== null
-      ? { member_push_enabled: f.memberPushEnabled, push_reminder_minutes: parseInt(f.pushReminderMinutes, 10) || 120 }
+      ? { member_push_enabled: f.memberPushEnabled, push_reminder_minutes: Number.isNaN(parseInt(f.pushReminderMinutes, 10)) ? 120 : parseInt(f.pushReminderMinutes, 10) }
       : {}),
     ...(f.lockInPromptsEnabled !== null ? { lock_in_prompts_enabled: f.lockInPromptsEnabled } : {}),
   }
@@ -1045,7 +1045,7 @@ function SettingsPageContent() {
                       </div>
                       {form.memberPushEnabled && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          <label htmlFor="f-push-reminder" style={{ fontSize: 14, fontWeight: 600 }}>Class reminder</label>
+                          <label htmlFor="f-push-reminder" style={{ fontSize: 14, fontWeight: 600 }}>App reminder</label>
                           <select id="f-push-reminder" value={form.pushReminderMinutes} onChange={e => update('pushReminderMinutes', e.target.value)}
                             style={{ ...controlStyle, width: 'auto', maxWidth: 260 }}>
                             {appReminderOptions(parseInt(form.pushReminderMinutes, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}

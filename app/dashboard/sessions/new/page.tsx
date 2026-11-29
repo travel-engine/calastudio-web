@@ -96,7 +96,7 @@ function NewSessionPageContent() {
       const roles: string[] = ctx.roles
       setRoles(roles)
       setTimeZone(org.timezone ?? null)
-      setGuestDefaults({ enabled: !!org.guest_bookings_enabled, max: org.guest_max_per_booking ?? 1 })
+      setGuestDefaults({ enabled: !!org.guest_bookings_enabled, max: org.guest_max_per_booking ?? 1, appReminder: org.push_reminder_minutes ?? null })
       // A new session is priced in the studio's currency (a copy keeps the source session's).
       if (!copyId) setForm(prev => ({ ...prev, currency: org.currency ?? prev.currency }))
 
@@ -604,7 +604,7 @@ function NewSessionPageContent() {
             <div className={styles.formGrid} style={{ gridTemplateColumns: '1fr 1fr', gap: space.formGap }}>
               <Field label="App reminder" hint={APP_REMINDER_HINT}>
                 <Select value={form.pushReminder} onChange={e => update('pushReminder', e.target.value)}>
-                  <AppReminderOptions current={form.pushReminder} />
+                  <AppReminderOptions current={form.pushReminder} studioDefault={guestDefaults?.appReminder} />
                 </Select>
               </Field>
             </div>

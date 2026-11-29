@@ -1,11 +1,11 @@
-import { appReminderOptions } from '@/lib/appReminder'
+import { appReminderLabel, appReminderOptions } from '@/lib/appReminder'
 
 // Options for a class's own app reminder time. '' = the studio default (Settings → Member notifications).
-export function AppReminderOptions({ current }: { current: string }) {
+export function AppReminderOptions({ current, studioDefault }: { current: string; studioDefault?: number | null }) {
   const n = current !== '' ? parseInt(current, 10) : null
   return (
     <>
-      <option value="">Studio default</option>
+      <option value="">{studioDefault != null ? `Studio default (${appReminderLabel(studioDefault).replace(' before', '').replace(/^Off$/, 'off')})` : 'Studio default'}</option>
       {appReminderOptions(n).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
     </>
   )

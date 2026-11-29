@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react'
 // (studio → class → pass/membership); this only says which level the class sets.
 export type GuestOverride = '' | 'none' | `${number}`
 
-export type StudioGuestDefaults = { enabled: boolean; max: number; cost?: number }
+// appReminder: the studio's app reminder minutes (0 = off), for the class form's "Studio default (…)".
+export type StudioGuestDefaults = { enabled: boolean; max: number; cost?: number; appReminder?: number | null }
 
 export function guestOverrideFrom(s: { guest_bookings_enabled?: boolean | null; guest_max_per_booking?: number | null }): GuestOverride {
   if (s.guest_bookings_enabled === false || s.guest_max_per_booking === 0) return 'none'
@@ -38,7 +39,7 @@ export function useStudioGuestDefaults(orgId: string, token: string) {
       .then(r => (r.ok ? r.json() : null))
       .then(org => {
         if (cancelled || !org) return
-        setDefaults({ enabled: !!org.guest_bookings_enabled, max: org.guest_max_per_booking ?? 1, cost: org.guest_credits_cost ?? 1 })
+        setDefaults({ enabled: !!org.guest_bookings_enabled, max: org.guest_max_per_booking ?? 1, cost: org.guest_credits_cost ?? 1, appReminder: org.push_reminder_minutes ?? null })
       })
       .catch(() => {})
     return () => { cancelled = true }

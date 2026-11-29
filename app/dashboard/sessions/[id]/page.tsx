@@ -1024,7 +1024,7 @@ export default function EditSessionPage() {
           <div className={styles.formGrid} style={{ gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <Field label="App reminder" hint={APP_REMINDER_HINT}>
               <Select value={form.pushReminder} onChange={e => update('pushReminder', e.target.value)}>
-                <AppReminderOptions current={form.pushReminder} />
+                <AppReminderOptions current={form.pushReminder} studioDefault={guestDefaults?.appReminder} />
               </Select>
             </Field>
           </div>
