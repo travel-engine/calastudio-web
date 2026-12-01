@@ -92,7 +92,13 @@ export interface MemberHomeData {
   attention: AttentionItem[]
   passes_and_memberships: (PassRow | MembershipRow)[]
   next_classes: NextClass[]
-  stats: { attended_total: number; attended_this_year?: number; attended_this_month: number }
+  stats: {
+    attended_total: number; attended_this_year?: number; attended_this_month: number
+    /** Join date at this studio (yyyy-mm-dd); absent on an older API. */
+    member_since?: string | null
+    /** Start of the last class they were marked attended at; null = none yet, absent = older API. */
+    last_attended_at?: string | null
+  }
   /** No longer shown (Home lists the schedule instead); optional until the API drops it. */
   book_again?: { items: BookAgainItem[]; all_usual_booked: boolean }
   activity: ActivityItem[]
@@ -119,6 +125,12 @@ function greeting(timeZone: string | null) {
     h = Number(new Intl.DateTimeFormat('en-AU', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone ?? undefined }).format(new Date()))
   } catch { /* unknown zone: browser time */ }
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+// "Aug 2026" from a plain yyyy-mm-dd date.
+function monthYear(date: string) {
+  const d = new Date(date.length === 10 ? `${date}T00:00:00` : date)
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' })
 }
 
 function whenLabel(iso: string, timeZone: string | null) {
@@ -250,6 +262,12 @@ export default function MemberHome({
           <h1 style={{ margin: '2px 0 0', fontSize: '26px', fontWeight: 700, color: 'var(--ink)' }}>
             {hello ?? 'Hello'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
           </h1>
+          {(home.stats.member_since || home.stats.last_attended_at) && (
+            <div style={{ marginTop: '3px', fontSize: '13px', color: 'var(--text-meta)', display: 'flex', flexWrap: 'wrap', columnGap: '10px' }}>
+              {home.stats.member_since && <span>Member since {monthYear(home.stats.member_since)}</span>}
+              {home.stats.last_attended_at && <span>Last class {whenLabel(home.stats.last_attended_at, timeZone).replace('Today', 'today')}</span>}
+            </div>
+          )}
         </div>
         {home.stats.attended_total > 0 && (
           <div
