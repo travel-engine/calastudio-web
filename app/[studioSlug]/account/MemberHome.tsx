@@ -311,18 +311,31 @@ export default function MemberHome({
 
       {notificationsPrompt}
 
-      {/* Next class */}
+      {/* Your next classes: the first with its details and actions, the rest one line each */}
       {next && (
-        <div style={{ ...card, padding: '16px 18px' }}>
-          <div style={eyebrow}>Next class</div>
-          <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)', marginTop: '4px' }}>
-            {whenLabel(next.starts_at, tz)}, {formatClock(next.starts_at, tz)}
+        <section style={card} aria-label="Your next classes">
+          <CardHeader title="Your next classes" link={<button type="button" style={linkStyle} onClick={() => onOpenTab('upcoming')}>All bookings</button>} />
+          <div style={{ padding: '0 18px 16px' }}>
+            <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)' }}>
+              {whenLabel(next.starts_at, tz)}, {formatClock(next.starts_at, tz)}
+            </div>
+            <div style={{ color: 'var(--text-meta)', fontSize: '15px' }}>
+              {[next.session_name, next.is_online ? 'Online' : next.location_name, next.teacher_name ? `with ${next.teacher_name}` : null].filter(Boolean).join(' · ')}
+            </div>
+            {nextClassActions && <div style={{ marginTop: '10px' }}>{nextClassActions(next.booking_id)}</div>}
           </div>
-          <div style={{ color: 'var(--text-meta)', fontSize: '15px' }}>
-            {[next.session_name, next.is_online ? 'Online' : next.location_name, next.teacher_name ? `with ${next.teacher_name}` : null].filter(Boolean).join(' · ')}
-          </div>
-          {nextClassActions && <div style={{ marginTop: '10px' }}>{nextClassActions(next.booking_id)}</div>}
-        </div>
+          {home.next_classes.slice(1).map(c => (
+            <button key={c.booking_id} type="button" onClick={() => onOpenTab('upcoming')} style={{
+              all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer',
+              display: 'flex', alignItems: 'baseline', gap: '12px', padding: '11px 18px', borderTop: rowDivider, fontSize: '15px',
+            }}>
+              <span style={{ flex: 'none', fontWeight: 600, color: 'var(--ink)' }}>{whenLabel(c.starts_at, tz)}, {formatClock(c.starts_at, tz)}</span>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-meta)' }}>
+                {c.session_name}{c.guest_count > 0 ? ` · +${c.guest_count}` : ''}
+              </span>
+            </button>
+          ))}
+        </section>
       )}
 
       {/* Passes and memberships */}
@@ -336,30 +349,6 @@ export default function MemberHome({
             ? <MembershipLine key={`m-${h.member_membership_id}`} m={h} currency={home.currency} />
             : <PassLine key={`p-${h.template_id}`} p={h} brand={brand} open={!!open[h.template_id]}
                 onToggle={() => setOpen(o => ({ ...o, [h.template_id]: !o[h.template_id] }))} />)}
-        </section>
-      )}
-
-      {/* Next classes */}
-      {home.next_classes.length > 0 && (
-        <section style={card} aria-label="Your next classes">
-          <CardHeader title="Your next classes" link={<button type="button" style={linkStyle} onClick={() => onOpenTab('upcoming')}>All bookings</button>} />
-          {home.next_classes.map(c => (
-            <button key={c.booking_id} type="button" onClick={() => onOpenTab('upcoming')} style={{
-              all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer',
-              display: 'flex', gap: '14px', padding: '12px 18px', borderTop: rowDivider,
-            }}>
-              <div style={{ width: '72px', flex: 'none' }}>
-                <div style={{ fontSize: '13px', color: 'var(--text-label)' }}>{whenLabel(c.starts_at, tz)}</div>
-                <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{formatClock(c.starts_at, tz)}</div>
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{c.session_name}</div>
-                <div style={{ fontSize: '14px', color: 'var(--text-meta)' }}>
-                  {[c.is_online ? 'Online' : c.location_name, c.paid_with_label, c.guest_count > 0 ? `+${c.guest_count} guest${c.guest_count === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}
-                </div>
-              </div>
-            </button>
-          ))}
         </section>
       )}
 
