@@ -85,3 +85,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Phones: a tab Home already covers (Upcoming: Home has the next classes and an "All bookings"
+   link). Still shown while it's the open tab, so the row says where you are. */
+@media (max-width: 879px) {
+  .navDesktopOnly {
+    display: none;
+  }
+}
