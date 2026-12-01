@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
 import {
   AlertTriangle, CalendarCheck, CalendarX, ChevronDown, CreditCard, MapPin, RotateCcw, UserPlus,
 } from 'lucide-react'
-import { formatClock, formatDayLabel, formatShortDate } from '@/lib/dates'
+import { formatClock, formatDayLabel, formatDaysAgo, formatShortDate } from '@/lib/dates'
 import { studioPath } from '@/lib/seo'
 import { formatMoney as money } from '@/lib/money'
 import BookAClass from './BookAClass'
@@ -118,13 +118,26 @@ function dayMonth(dateOnly: string | null): string {
 }
 
 
-/** "Good morning" etc. on the studio's clock. */
+// A friendly local hello, by where the studio is (its time zone): "G'day" in Australia, "Hola" in
+// Spain and Latin America… "Hi" anywhere not listed.
+const SPANISH = /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta|America\/(Mexico_City|Cancun|Merida|Monterrey|Chihuahua|Mazatlan|Tijuana|Hermosillo|Bogota|Lima|Santiago|Buenos_Aires|Argentina\/.*|Montevideo|Asuncion|Caracas|Guayaquil|La_Paz|Panama|Costa_Rica|Guatemala|El_Salvador|Tegucigalpa|Managua|Havana|Santo_Domingo|Puerto_Rico))$/
+const GREETINGS: [RegExp, string][] = [
+  [/^Australia\//, "G'day"],
+  [/^(Pacific\/Auckland|Pacific\/Chatham)$/, 'Kia ora'],
+  [/^Pacific\/Honolulu$/, 'Aloha'],
+  [SPANISH, 'Hola'],
+  [/^(Europe\/Lisbon|Atlantic\/(Madeira|Azores)|America\/(Sao_Paulo|Recife|Fortaleza|Bahia|Belem|Manaus|Cuiaba))$/, 'Olá'],
+  [/^Europe\/(Paris|Brussels|Monaco|Luxembourg)$/, 'Bonjour'],
+  [/^Europe\/(Berlin|Vienna|Zurich|Amsterdam)$/, 'Hallo'],
+  [/^Europe\/Rome$/, 'Ciao'],
+  [/^Asia\/(Kolkata|Calcutta|Kathmandu)$/, 'Namaste'],
+  [/^Asia\/(Jakarta|Makassar|Jayapura)$/, 'Halo'],
+  [/^Asia\/Bangkok$/, 'Sawasdee'],
+  [/^Asia\/Tokyo$/, 'Konnichiwa'],
+]
 function greeting(timeZone: string | null) {
-  let h = new Date().getHours()
-  try {
-    h = Number(new Intl.DateTimeFormat('en-AU', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone ?? undefined }).format(new Date()))
-  } catch { /* unknown zone: browser time */ }
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+  const zone = timeZone || (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return '' } })()
+  return GREETINGS.find(([re]) => re.test(zone))?.[1] ?? 'Hi'
 }
 
 // "Aug 2026" from a plain yyyy-mm-dd date.
@@ -258,12 +271,12 @@ export default function MemberHome({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '12px' }}>
         <div style={{ minWidth: 0 }}>
           <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 700, color: 'var(--ink)' }}>
-            {hello ?? 'Hello'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
+            {hello ?? 'Hi'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
           </h1>
           {(home.stats.member_since || home.stats.last_attended_at) && (
             <div style={{ marginTop: '3px', fontSize: '13px', color: 'var(--text-meta)', display: 'flex', flexWrap: 'wrap', columnGap: '10px' }}>
               {home.stats.member_since && <span>Member since {monthYear(home.stats.member_since)}</span>}
-              {home.stats.last_attended_at && <span>Last class {whenLabel(home.stats.last_attended_at, timeZone).replace('Today', 'today')}</span>}
+              {home.stats.last_attended_at && <span>Last class {formatDaysAgo(home.stats.last_attended_at, tz)}</span>}
             </div>
           )}
         </div>
