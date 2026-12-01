@@ -17,7 +17,7 @@ import EditMemberDetailsModal from './EditMemberDetailsModal'
 import ActivityFeed from '@/app/components/ActivityFeed'
 import ManagePassModal from '@/app/components/ManagePassModal'
 import { displayName } from '@/lib/names'
-import { formatClock, formatDayMonth, formatRelativeShort, formatShortDate } from '@/lib/dates'
+import { formatClock, formatDayMonth, formatDaysAgo, formatRelativeShort, formatShortDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { memberActivity, memberActivityLabel } from '@/lib/members'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
@@ -443,7 +443,7 @@ export default function MemberDetailPage() {
                       {member.join_date && <span>Joined <strong style={statStrong}>{joinedDate(member.join_date)}</strong></span>}
                       <span><strong style={statStrong}>{member.total_sessions_attended}</strong> {member.total_sessions_attended === 1 ? 'class' : 'classes'}</span>
                       {member.last_attended_at !== undefined && (
-                        <span>Last class <strong style={statStrong}>{member.last_attended_at ? formatShortDate(member.last_attended_at, timeZone) : 'none yet'}</strong></span>
+                        <span>Last class <strong style={statStrong}>{member.last_attended_at ? formatDaysAgo(member.last_attended_at, timeZone) : 'none yet'}</strong></span>
                       )}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>

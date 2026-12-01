@@ -232,3 +232,17 @@ export function utcToZonedWall(input: DateInput, timeZone?: string | null): { da
     time: `${p(local.getUTCHours())}:${p(local.getUTCMinutes())}`,
   }
 }
+
+/** How long ago a past moment was, by calendar day in `timeZone`: "today", "yesterday", "3 days ago",
+ *  "2 weeks ago", "4 months ago", "over a year ago". */
+export function formatDaysAgo(input: DateInput, timeZone?: string | null, now = new Date()): string {
+  const a = dayKey(input, timeZone), b = dayKey(now, timeZone)
+  if (!a || !b) return ''
+  const days = Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days < 14) return `${days} days ago`
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`
+  if (days < 365) return `${Math.floor(days / 30)} months ago`
+  return 'over a year ago'
+}
