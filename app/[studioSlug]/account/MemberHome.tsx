@@ -225,7 +225,6 @@ export default function MemberHome({
     }
   }
 
-  const today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz ?? undefined })
   const linkStyle: React.CSSProperties = {
     background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit',
     fontSize: '14px', fontWeight: 600, color: brand, textDecoration: 'none',
@@ -258,8 +257,7 @@ export default function MemberHome({
       {/* Greeting, with classes attended as a small counter on the right (hidden until the first class) */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '12px' }}>
         <div style={{ minWidth: 0 }}>
-          <div style={eyebrow}>{today}</div>
-          <h1 style={{ margin: '2px 0 0', fontSize: '26px', fontWeight: 700, color: 'var(--ink)' }}>
+          <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 700, color: 'var(--ink)' }}>
             {hello ?? 'Hello'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
           </h1>
           {(home.stats.member_since || home.stats.last_attended_at) && (
