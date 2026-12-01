@@ -44,6 +44,8 @@ interface MemberDetail {
   last_seen_at: string | null
   auth_provisioned_at: string | null
   total_sessions_attended: number
+  // Start of the latest class they were marked attended at (API); null = never, absent = older API.
+  last_attended_at?: string | null
   // From a migration import (API #85): classes attended in the studio's previous system.
   legacy_sessions_attended?: number | null
   // Imported with the welcome email held until the studio sends it.
@@ -178,11 +180,13 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?'
 }
 
-// "Oct 2026" — the joined chip.
-function monthYear(iso: string) {
-  const d = new Date(iso)
-  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' })
+// "12 Mar 2024" — joined, in the header's stats line. join_date is a plain date: read it as one.
+function joinedDate(iso: string) {
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso)
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+const statStrong: React.CSSProperties = { fontWeight: 600, color: color.ink2 }
 
 function SectionHead({ id, title, action }: { id: string; title: string; action?: React.ReactNode }) {
   return (
@@ -435,10 +439,16 @@ export default function MemberDetailPage() {
                       <span>{member.email}</span>
                       {member.phone && <span>{member.phone}</span>}
                     </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 14px', fontSize: 14, color: color.muted, ...tabularNums }}>
+                      {member.join_date && <span>Joined <strong style={statStrong}>{joinedDate(member.join_date)}</strong></span>}
+                      <span><strong style={statStrong}>{member.total_sessions_attended}</strong> {member.total_sessions_attended === 1 ? 'class' : 'classes'}</span>
+                      {member.last_attended_at !== undefined && (
+                        <span>Last class <strong style={statStrong}>{member.last_attended_at ? formatShortDate(member.last_attended_at, timeZone) : 'none yet'}</strong></span>
+                      )}
+                    </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                       {staffRoleLabel(member.roles) && <Chip tone="info">{staffRoleLabel(member.roles)}</Chip>}
                       {member.person_type && <Chip>{personTypeLabels[member.person_type] ?? member.person_type}</Chip>}
-                      {member.join_date && <Chip>Joined {monthYear(member.join_date)}</Chip>}
                       {activity?.kind === 'seen'
                         ? <Chip>Active {formatRelativeShort(activity.at)}</Chip>
                         : activity && <Chip tone="warn">{activity.kind === 'never' ? "Hasn't signed in yet" : memberActivityLabel(activity)}</Chip>}
@@ -652,7 +662,6 @@ export default function MemberDetailPage() {
                           ['Address', member.address],
                           ['Gender', member.gender ? genderLabels[member.gender] ?? member.gender : null],
                           ['Joined via', member.join_source ? member.join_source.replace(/_/g, ' ') : null],
-                          ['Classes attended', String(member.total_sessions_attended)],
                           ...(member.legacy_sessions_attended != null
                             ? [['Classes before CalaStudio', String(member.legacy_sessions_attended)]] : []),
                         ].map(([label, value]) => (
