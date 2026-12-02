@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation'
 import {
   AlertTriangle, CalendarCheck, CalendarX, ChevronDown, CreditCard, MapPin, RotateCcw, UserPlus,
 } from 'lucide-react'
-import { formatClock, formatDayLabel, formatShortDate } from '@/lib/dates'
+import { formatClock, formatDayLabel, formatDaysAgo, formatShortDate } from '@/lib/dates'
 import { studioPath } from '@/lib/seo'
 import { formatMoney as money } from '@/lib/money'
 import BookAClass from './BookAClass'
@@ -118,13 +118,26 @@ function dayMonth(dateOnly: string | null): string {
 }
 
 
-/** "Good morning" etc. on the studio's clock. */
+// A friendly local hello, by where the studio is (its time zone): "G'day" in Australia, "Hola" in
+// Spain and Latin America… "Hi" anywhere not listed.
+const SPANISH = /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta|America\/(Mexico_City|Cancun|Merida|Monterrey|Chihuahua|Mazatlan|Tijuana|Hermosillo|Bogota|Lima|Santiago|Buenos_Aires|Argentina\/.*|Montevideo|Asuncion|Caracas|Guayaquil|La_Paz|Panama|Costa_Rica|Guatemala|El_Salvador|Tegucigalpa|Managua|Havana|Santo_Domingo|Puerto_Rico))$/
+const GREETINGS: [RegExp, string][] = [
+  [/^Australia\//, "G'day"],
+  [/^(Pacific\/Auckland|Pacific\/Chatham)$/, 'Kia ora'],
+  [/^Pacific\/Honolulu$/, 'Aloha'],
+  [SPANISH, 'Hola'],
+  [/^(Europe\/Lisbon|Atlantic\/(Madeira|Azores)|America\/(Sao_Paulo|Recife|Fortaleza|Bahia|Belem|Manaus|Cuiaba))$/, 'Olá'],
+  [/^Europe\/(Paris|Brussels|Monaco|Luxembourg)$/, 'Bonjour'],
+  [/^Europe\/(Berlin|Vienna|Zurich|Amsterdam)$/, 'Hallo'],
+  [/^Europe\/Rome$/, 'Ciao'],
+  [/^Asia\/(Kolkata|Calcutta|Kathmandu)$/, 'Namaste'],
+  [/^Asia\/(Jakarta|Makassar|Jayapura)$/, 'Halo'],
+  [/^Asia\/Bangkok$/, 'Sawasdee'],
+  [/^Asia\/Tokyo$/, 'Konnichiwa'],
+]
 function greeting(timeZone: string | null) {
-  let h = new Date().getHours()
-  try {
-    h = Number(new Intl.DateTimeFormat('en-AU', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone ?? undefined }).format(new Date()))
-  } catch { /* unknown zone: browser time */ }
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+  const zone = timeZone || (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone } catch { return '' } })()
+  return GREETINGS.find(([re]) => re.test(zone))?.[1] ?? 'Hi'
 }
 
 // "Aug 2026" from a plain yyyy-mm-dd date.
@@ -225,7 +238,6 @@ export default function MemberHome({
     }
   }
 
-  const today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz ?? undefined })
   const linkStyle: React.CSSProperties = {
     background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit',
     fontSize: '14px', fontWeight: 600, color: brand, textDecoration: 'none',
@@ -258,14 +270,13 @@ export default function MemberHome({
       {/* Greeting, with classes attended as a small counter on the right (hidden until the first class) */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '12px' }}>
         <div style={{ minWidth: 0 }}>
-          <div style={eyebrow}>{today}</div>
-          <h1 style={{ margin: '2px 0 0', fontSize: '26px', fontWeight: 700, color: 'var(--ink)' }}>
-            {hello ?? 'Hello'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
+          <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 700, color: 'var(--ink)' }}>
+            {hello ?? 'Hi'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
           </h1>
           {(home.stats.member_since || home.stats.last_attended_at) && (
             <div style={{ marginTop: '3px', fontSize: '13px', color: 'var(--text-meta)', display: 'flex', flexWrap: 'wrap', columnGap: '10px' }}>
               {home.stats.member_since && <span>Member since {monthYear(home.stats.member_since)}</span>}
-              {home.stats.last_attended_at && <span>Last class {whenLabel(home.stats.last_attended_at, timeZone).replace('Today', 'today')}</span>}
+              {home.stats.last_attended_at && <span>Last class {formatDaysAgo(home.stats.last_attended_at, tz)}</span>}
             </div>
           )}
         </div>
@@ -313,18 +324,31 @@ export default function MemberHome({
 
       {notificationsPrompt}
 
-      {/* Next class */}
+      {/* Your next classes: the first with its details and actions, the rest one line each */}
       {next && (
-        <div style={{ ...card, padding: '16px 18px' }}>
-          <div style={eyebrow}>Next class</div>
-          <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)', marginTop: '4px' }}>
-            {whenLabel(next.starts_at, tz)}, {formatClock(next.starts_at, tz)}
+        <section style={card} aria-label="Your next classes">
+          <CardHeader title="Your next classes" link={<button type="button" style={linkStyle} onClick={() => onOpenTab('upcoming')}>All bookings</button>} />
+          <div style={{ padding: '0 18px 16px' }}>
+            <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ink)' }}>
+              {whenLabel(next.starts_at, tz)}, {formatClock(next.starts_at, tz)}
+            </div>
+            <div style={{ color: 'var(--text-meta)', fontSize: '15px' }}>
+              {[next.session_name, next.is_online ? 'Online' : next.location_name, next.teacher_name ? `with ${next.teacher_name}` : null].filter(Boolean).join(' · ')}
+            </div>
+            {nextClassActions && <div style={{ marginTop: '10px' }}>{nextClassActions(next.booking_id)}</div>}
           </div>
-          <div style={{ color: 'var(--text-meta)', fontSize: '15px' }}>
-            {[next.session_name, next.is_online ? 'Online' : next.location_name, next.teacher_name ? `with ${next.teacher_name}` : null].filter(Boolean).join(' · ')}
-          </div>
-          {nextClassActions && <div style={{ marginTop: '10px' }}>{nextClassActions(next.booking_id)}</div>}
-        </div>
+          {home.next_classes.slice(1).map(c => (
+            <button key={c.booking_id} type="button" onClick={() => onOpenTab('upcoming')} style={{
+              all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer',
+              display: 'flex', alignItems: 'baseline', gap: '12px', padding: '11px 18px', borderTop: rowDivider, fontSize: '15px',
+            }}>
+              <span style={{ flex: 'none', fontWeight: 600, color: 'var(--ink)' }}>{whenLabel(c.starts_at, tz)}, {formatClock(c.starts_at, tz)}</span>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-meta)' }}>
+                {c.session_name}{c.guest_count > 0 ? ` · +${c.guest_count}` : ''}
+              </span>
+            </button>
+          ))}
+        </section>
       )}
 
       {/* Passes and memberships */}
@@ -338,30 +362,6 @@ export default function MemberHome({
             ? <MembershipLine key={`m-${h.member_membership_id}`} m={h} currency={home.currency} />
             : <PassLine key={`p-${h.template_id}`} p={h} brand={brand} open={!!open[h.template_id]}
                 onToggle={() => setOpen(o => ({ ...o, [h.template_id]: !o[h.template_id] }))} />)}
-        </section>
-      )}
-
-      {/* Next classes */}
-      {home.next_classes.length > 0 && (
-        <section style={card} aria-label="Your next classes">
-          <CardHeader title="Your next classes" link={<button type="button" style={linkStyle} onClick={() => onOpenTab('upcoming')}>All bookings</button>} />
-          {home.next_classes.map(c => (
-            <button key={c.booking_id} type="button" onClick={() => onOpenTab('upcoming')} style={{
-              all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer',
-              display: 'flex', gap: '14px', padding: '12px 18px', borderTop: rowDivider,
-            }}>
-              <div style={{ width: '72px', flex: 'none' }}>
-                <div style={{ fontSize: '13px', color: 'var(--text-label)' }}>{whenLabel(c.starts_at, tz)}</div>
-                <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{formatClock(c.starts_at, tz)}</div>
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{c.session_name}</div>
-                <div style={{ fontSize: '14px', color: 'var(--text-meta)' }}>
-                  {[c.is_online ? 'Online' : c.location_name, c.paid_with_label, c.guest_count > 0 ? `+${c.guest_count} guest${c.guest_count === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}
-                </div>
-              </div>
-            </button>
-          ))}
         </section>
       )}
 

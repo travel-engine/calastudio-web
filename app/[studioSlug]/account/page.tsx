@@ -1101,9 +1101,9 @@ function MemberAccountContent() {
             <button
               key={t}
               onClick={() => chooseTab(t)}
-              className={`${styles.navItem} ${tab === t ? styles.navItemActive : ''}`}
+              className={`${styles.navItem} ${tab === t ? styles.navItemActive : ''} ${t === 'upcoming' && tab !== t ? styles.navDesktopOnly : ''}`}
             >
-              {t === 'home' ? 'Home' : t === 'upcoming' ? 'Upcoming' : t === 'past' ? 'Past bookings' : t === 'passes' ? (membershipCount ? 'Memberships & passes' : 'My passes') : t === 'payments' ? 'Order history' : t === 'policies' ? 'Privacy & policies' : 'Profile'}
+              {t === 'home' ? 'Home' : t === 'upcoming' ? 'Upcoming' : t === 'past' ? 'Past bookings' : t === 'passes' ? (membershipCount ? 'Memberships & passes' : 'My passes') : t === 'payments' ? 'Orders' : t === 'policies' ? 'Privacy & policies' : 'Profile'}
             </button>
           ))}
         </nav>
