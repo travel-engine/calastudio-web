@@ -7,7 +7,7 @@
   /* minmax(0, …): a plain 1fr column grows to its widest child, which pushed the whole page
      sideways on phones. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 14px;
 }
 
 /* Phones: every tab visible, wrapping onto a second row — no sideways scrolling to find one. */
@@ -92,4 +92,9 @@
   .navDesktopOnly {
     display: none;
   }
+}
+
+/* Space below the install card only when it shows (it renders nothing once installed or dismissed). */
+.installSlot:not(:empty) {
+  margin-bottom: 18px;
 }
