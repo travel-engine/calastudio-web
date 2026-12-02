@@ -1110,7 +1110,7 @@ function MemberAccountContent() {
 
         <div className={styles.body}>
         {/* Offer the home-screen app to signed-in members (hidden once installed or dismissed). */}
-        <div style={{ marginBottom: '18px' }}>
+        <div className={styles.installSlot}>
           <InstallAppPrompt studioSlug={studioSlug} studioName={org?.name} />
         </div>
 
