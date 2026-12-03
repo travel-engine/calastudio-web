@@ -314,6 +314,10 @@ function MemberAccountContent() {
   const [profileSaved, setProfileSaved] = useState(false)
   const [cancellingId, setCancellingId] = useState('')
   const [cancelError, setCancelError] = useState('')
+  // Home's Next class card: which booking is asking "Cancel this class?", and a key that makes Home
+  // reload its summary after a cancel so the class drops off.
+  const [homeCancelId, setHomeCancelId] = useState('')
+  const [homeRefreshKey, setHomeRefreshKey] = useState(0)
 
   const [invoicePayment, setInvoicePayment] = useState<Payment | null>(null)
 
@@ -583,7 +587,7 @@ function MemberAccountContent() {
     }
   }
 
-  const handleCancelBooking = async (id: string) => {
+  const handleCancelBooking = async (id: string): Promise<boolean> => {
     setCancellingId(id)
     setCancelError('')
     try {
@@ -591,15 +595,16 @@ function MemberAccountContent() {
       if (res.ok) {
         const updated = await res.json()
         setBookings(prev => prev.map(b => b.id === id ? updated : b))
-      } else {
-        const body = await res.json().catch(() => null)
-        setCancelError(body?.error ?? "Couldn't cancel this booking.")
+        return true
       }
+      const body = await res.json().catch(() => null)
+      setCancelError(body?.error ?? "Couldn't cancel this booking.")
     } catch {
       setCancelError("Couldn't reach the server. Please try again.")
     } finally {
       setCancellingId('')
     }
+    return false
   }
 
   const handleLeaveWaitlist = async (id: string) => {
@@ -822,11 +827,37 @@ function MemberAccountContent() {
   }
 
   // Home's Next class card: join (online, when open), add a guest (opens Upcoming, where guests are
-  // managed) and add to calendar, from the booking this page already has.
+  // managed), cancel (asks first: a tap on Home is easy to make, and a late cancel can cost the
+  // credit; the API decides that and says so) and add to calendar, from the booking this page has.
   const renderNextClassActions = (bookingId: string) => {
     const b = bookings.find(x => x.id === bookingId)
     if (!b) return null
     const join = b.booked_mode === 'online' && b.session_occurrence ? onlineJoin(b.session_occurrence) : null
+    const canCancel = b.status === 'confirmed' && isUpcoming(b)
+    const cancelling = cancellingId === b.id
+    const outlineBtn = (c: string): React.CSSProperties => ({
+      minHeight: '40px', padding: '0 14px', background: 'transparent', border: `1px solid ${c}`, color: c,
+      borderRadius: '8px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+    })
+    if (homeCancelId === b.id) {
+      return (
+        <div role="group" aria-label="Cancel this class?" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)' }}>
+            Cancel this class{b.guest_count > 0 ? ` and your ${b.guest_count === 1 ? 'guest' : `${b.guest_count} guests`}` : ''}?
+          </span>
+          <button type="button" disabled={cancelling} style={{ ...outlineBtn('var(--danger)'), background: 'var(--danger)', color: 'white' }}
+            onClick={async () => {
+              if (await handleCancelBooking(b.id)) { setHomeCancelId(''); setHomeRefreshKey(k => k + 1) }
+            }}>
+            {cancelling ? 'Cancelling…' : 'Yes, cancel'}
+          </button>
+          <button type="button" disabled={cancelling} style={outlineBtn('var(--text-meta)')} onClick={() => { setHomeCancelId(''); setCancelError('') }}>
+            Keep it
+          </button>
+          {cancelError && <div role="alert" style={{ flexBasis: '100%', fontSize: '14px', color: 'var(--danger)' }}>{cancelError}</div>}
+        </div>
+      )
+    }
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
         {join?.kind === 'link' && (
@@ -840,6 +871,11 @@ function MemberAccountContent() {
           <button type="button" onClick={() => chooseTab('upcoming')}
             style={{ minHeight: '40px', padding: '0 14px', background: 'transparent', border: `1px solid ${brand}`, color: brand, borderRadius: '8px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
             Add a guest
+          </button>
+        )}
+        {canCancel && (
+          <button type="button" style={outlineBtn('var(--danger)')} onClick={() => { setCancelError(''); setHomeCancelId(b.id) }}>
+            Cancel
           </button>
         )}
         <CalendarLinks compact icsUrl={b.calendar_ics_url} googleUrl={b.calendar_google_url} />
@@ -1228,6 +1264,7 @@ function MemberAccountContent() {
                 timeZone={org?.timezone ?? null}
                 onOpenTab={chooseTab}
                 nextClassActions={renderNextClassActions}
+                refreshKey={homeRefreshKey}
                 lockInToken={lockInToken}
                 onLockInDone={() => setLockInToken(null)}
                 notificationsPrompt={<PushSettings variant="prompt" api={authedFetch} apiUrl={apiUrl} orgId={orgId} studioSlug={studioSlug} brand={brand} />}
