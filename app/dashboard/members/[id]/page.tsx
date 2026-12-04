@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { ChevronDown, ChevronRight, X } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { getOrgContext } from '@/lib/orgContext'
 import Sidebar from '@/app/components/Sidebar'
 import Forbidden from '@/app/components/Forbidden'
@@ -15,6 +15,7 @@ import MemberNotesLog from './MemberNotesLog'
 import MemberClassHistory from './MemberClassHistory'
 import UnpaidPassActions from './UnpaidPassActions'
 import EditMemberDetailsModal from './EditMemberDetailsModal'
+import IssuePassModal from '@/app/components/IssuePassModal'
 import ActivityFeed from '@/app/components/ActivityFeed'
 import ManagePassModal from '@/app/components/ManagePassModal'
 import { displayName } from '@/lib/names'
@@ -22,7 +23,7 @@ import { formatClock, formatDayMonth, formatDaysAgo, formatRelativeShort, format
 import { formatMoney } from '@/lib/money'
 import { memberActivity, memberActivityLabel } from '@/lib/members'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
-import { Breadcrumb, Button, Card, CheckRow, Chip, EmptyState, Field, buttonStyle, cardStyle, controlStyle, smallCapsStyle, type ChipTone } from '@/app/components/admin'
+import { Breadcrumb, Button, Card, Chip, EmptyState, buttonStyle, cardStyle, smallCapsStyle, type ChipTone } from '@/app/components/admin'
 import ui from '@/app/components/admin/admin.module.css'
 import styles from '@/app/dashboard/dashboard.module.css'
 
@@ -58,27 +59,6 @@ interface MemberDetail {
   shared_details_editable?: boolean
 }
 
-interface PassTemplate {
-  id: string
-  name: string
-  pass_type: 'credit' | 'unlimited'
-  credit_count: number | null
-  price: number
-  currency: string
-  is_active: boolean
-}
-
-// 'unpaid' = added now, member pays later (Mark as paid / payment reminder); '' = comp, no payment.
-const paymentMethodOptions: { value: string; label: string }[] = [
-  { value: 'unpaid', label: 'Not paid yet (member pays later)' },
-  { value: '', label: 'No payment (comp / promo)' },
-  { value: 'cash', label: 'Cash' },
-  { value: 'bank_transfer', label: 'Bank transfer' },
-  { value: 'credit_card', label: 'Credit card' },
-  { value: 'debit_card', label: 'Debit card' },
-  { value: 'gift', label: 'Gift card' },
-]
-
 interface MemberPass {
   id: string
   credits_total: number | null
@@ -95,8 +75,6 @@ interface MemberPass {
   payment_status?: 'paid' | 'unpaid' | 'none'
   payment_reminder_sent_at?: string | null
 }
-
-const EMPTY_ISSUE = { passTemplateId: '', effectiveFrom: '', notes: '', paymentMethod: 'unpaid', price: '', priceReason: '', sendReminder: false }
 
 interface Order {
   id: string
@@ -169,7 +147,6 @@ const orderStatusChip: Record<string, { label: string; tone: ChipTone }> = {
   partially_refunded: { label: 'Part refunded', tone: 'neutral' },
 }
 
-const labelStyle: React.CSSProperties = { display: 'block', fontSize: 14, fontWeight: 600, marginBottom: 6, color: color.ink }
 const th: React.CSSProperties = {
   textAlign: 'left', padding: '10px 16px', fontSize: 13, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase',
   color: color.muted, background: '#FAFAF8', borderBottom: `1px solid ${color.border}`, whiteSpace: 'nowrap',
@@ -230,10 +207,6 @@ export default function MemberDetailPage() {
   const [resendingWelcome, setResendingWelcome] = useState(false)
 
   const [showIssue, setShowIssue] = useState(false)
-  const [templates, setTemplates] = useState<PassTemplate[]>([])
-  const [issueForm, setIssueForm] = useState(EMPTY_ISSUE)
-  const [issuing, setIssuing] = useState(false)
-  const [issueError, setIssueError] = useState('')
 
   const authedFetch = useCallback((path: string, init?: RequestInit) =>
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${orgId}${path}`, {
@@ -329,65 +302,6 @@ export default function MemberDetailPage() {
       setToast('Could not reach the server. Please try again.')
     } finally {
       setResendingWelcome(false)
-    }
-  }
-
-  const openIssue = async () => {
-    setIssueForm(EMPTY_ISSUE)
-    setIssueError('')
-    setShowIssue(true)
-    const res = await authedFetch('/pass-templates')
-    if (res.ok) setTemplates((await res.json() as PassTemplate[]).filter(t => t.is_active))
-  }
-
-  const handleIssue = async () => {
-    if (!issueForm.passTemplateId) { setIssueError('Choose a pass'); return }
-    const tpl = templates.find(t => t.id === issueForm.passTemplateId)
-    const method = issueForm.paymentMethod
-    const isComp = method === ''
-    const priceNum = issueForm.price.trim() === '' ? null : Number(issueForm.price)
-    const overridden = !isComp && priceNum !== null && tpl !== undefined && priceNum !== tpl.price
-    if (overridden && (Number.isNaN(priceNum) || (priceNum as number) < 0)) { setIssueError('Enter a valid price.'); return }
-    if (overridden && !issueForm.priceReason.trim()) { setIssueError('Add a reason for the different price.'); return }
-    setIssuing(true)
-    setIssueError('')
-    try {
-      const res = await authedFetch('/member-passes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: memberId,
-          pass_template_id: issueForm.passTemplateId,
-          effective_from: issueForm.effectiveFrom || null,
-          auto_renew_enabled: false,
-          notes: issueForm.notes || null,
-          payment_method: method && method !== 'unpaid' ? method : null,
-          unpaid: method === 'unpaid',
-          ...(overridden ? { price: priceNum, price_reason: issueForm.priceReason.trim() } : {}),
-          ...(method === 'unpaid' && issueForm.sendReminder ? { send_payment_reminder: true } : {}),
-        }),
-      })
-      if (res.ok) {
-        setShowIssue(false)
-        if (method === 'unpaid') setToast(issueForm.sendReminder
-          ? 'Pass added as unpaid. A payment link has been emailed.'
-          : 'Pass added as unpaid. Mark it paid or send a payment reminder from the pass.')
-        setIssueForm(EMPTY_ISSUE)
-        await reloadPasses()
-      } else {
-        const data = await res.json().catch(() => null)
-        setIssueError(
-          data?.code === 'price_reason_required' ? 'Add a reason for the different price.'
-            : data?.code === 'invalid_price' ? 'Enter a valid price (no more than 2 decimal places) and a reason under 500 characters.'
-              : data?.code === 'nothing_to_pay' ? 'The price is $0, so there is nothing to pay. Choose "No payment" instead.'
-                : data?.code === 'stripe_unavailable' ? "Your studio isn't connected to Stripe, so a payment link can't be emailed. Untick it and mark the pass paid later."
-                  : data?.code === 'forbidden' ? "You don't have permission to do this."
-                    : data?.error ?? 'Could not issue this pass.')
-      }
-    } catch {
-      setIssueError('Could not reach the server. Please try again.')
-    } finally {
-      setIssuing(false)
     }
   }
 
@@ -568,7 +482,7 @@ export default function MemberDetailPage() {
                   <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: space.cardGap }}>
                     <Card style={{ overflow: 'hidden' }} aria-labelledby="passes-heading">
                       <SectionHead id="passes-heading" title="Passes" action={can(permissions, 'pass.issue') && (
-                        <Button size="sm" onClick={openIssue}>Add pricing option</Button>
+                        <Button size="sm" onClick={() => setShowIssue(true)}>Add pricing option</Button>
                       )} />
                       {activePasses.length === 0 ? (
                         <p style={{ margin: 0, padding: '4px 20px 18px', fontSize: 15, color: color.muted }}>No active passes.</p>
@@ -729,100 +643,9 @@ export default function MemberDetailPage() {
       </div>
 
       {showIssue && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(23, 32, 28, 0.4)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 60, padding: 24,
-        }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="issue-heading" style={{
-            background: color.surface, borderRadius: radius.card, padding: 28, width: '100%', maxWidth: 480,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.2)', fontFamily: font.body,
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              <h2 id="issue-heading" style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Add a pass for {name}</h2>
-              <button type="button" aria-label="Close" onClick={() => setShowIssue(false)} className={ui.focusable}
-                style={{ ...buttonStyle('secondary', 'sm'), width: 36, padding: 0 }}>
-                <X size={16} strokeWidth={2} aria-hidden />
-              </button>
-            </div>
-
-            {issueError && (
-              <div role="alert" style={{ padding: '10px 12px', background: color.dangerBg, borderRadius: radius.control, color: color.dangerInk, fontSize: 15, marginBottom: 16 }}>
-                {issueError}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: space.formGap }}>
-              <Field label="Pass" htmlFor="issue-pass" hint={templates.length === 0 ? 'No active pass types yet. Create one on the Passes page.' : undefined}>
-                <select id="issue-pass" value={issueForm.passTemplateId} onChange={e => setIssueForm(f => ({ ...f, passTemplateId: e.target.value }))} style={controlStyle}>
-                  <option value="">Choose a pass type…</option>
-                  {templates.map(t => (
-                    <option key={t.id} value={t.id}>{t.name} · {t.pass_type === 'credit' ? `${t.credit_count} credits` : 'unlimited'}</option>
-                  ))}
-                </select>
-              </Field>
-
-              <Field label="Starts" htmlFor="issue-from" hint="Leave blank for today. Expiry comes from the pass type; to carry over a balance from another system, add the pass, then use Manage to set the credits left and dates.">
-                <input id="issue-from" type="date" value={issueForm.effectiveFrom} onChange={e => setIssueForm(f => ({ ...f, effectiveFrom: e.target.value }))} style={controlStyle} />
-              </Field>
-
-              <div>
-                <label htmlFor="issue-payment" style={labelStyle}>Payment</label>
-                <select id="issue-payment" value={issueForm.paymentMethod} onChange={e => setIssueForm(f => ({ ...f, paymentMethod: e.target.value }))} style={controlStyle}>
-                  {paymentMethodOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-                {(() => {
-                  const t = templates.find(x => x.id === issueForm.passTemplateId)
-                  const m = issueForm.paymentMethod
-                  const typed = issueForm.price.trim() !== '' && !Number.isNaN(Number(issueForm.price)) ? Number(issueForm.price) : null
-                  const shown = t ? formatMoney(typed ?? t.price, t.currency) : 'the pass price'
-                  const text = m === 'unpaid'
-                    ? `They can book with it straight away. It shows as unpaid (${shown}) until you mark it paid or they pay by card from a payment reminder.`
-                    : m === '' ? 'No payment is recorded.'
-                      : `Records a ${shown} payment in this member's order history.`
-                  return <p style={{ margin: '6px 0 0', fontSize: 13, color: color.muted }}>{text}</p>
-                })()}
-              </div>
-
-              {issueForm.paymentMethod !== '' && can(permissions, 'pass.override_price') && (() => {
-                const t = templates.find(x => x.id === issueForm.passTemplateId)
-                const differs = t !== undefined && issueForm.price.trim() !== '' && Number(issueForm.price) !== t.price
-                return (
-                  <>
-                    <Field label={`Price${t ? ` (usually ${formatMoney(t.price, t.currency)})` : ''}`} htmlFor="issue-price"
-                      hint="Change it for a one-off deal, e.g. a seniors offer. Leave blank for the usual price.">
-                      <input id="issue-price" type="number" inputMode="decimal" min="0" step="0.01" placeholder={t ? String(t.price) : ''}
-                        value={issueForm.price} onChange={e => setIssueForm(f => ({ ...f, price: e.target.value }))} style={controlStyle} />
-                    </Field>
-                    {differs && (
-                      <Field label="Reason for the different price" htmlFor="issue-price-reason">
-                        <input id="issue-price-reason" type="text" placeholder="e.g. Seniors offer, age 72" value={issueForm.priceReason}
-                          onChange={e => setIssueForm(f => ({ ...f, priceReason: e.target.value }))} style={controlStyle} />
-                      </Field>
-                    )}
-                  </>
-                )
-              })()}
-
-              {issueForm.paymentMethod === 'unpaid' && (
-                <CheckRow checked={issueForm.sendReminder} onChange={v => setIssueForm(f => ({ ...f, sendReminder: v }))}>
-                  Email them a payment link now (they can pay by card)
-                </CheckRow>
-              )}
-
-              <Field label="Notes (optional)" htmlFor="issue-notes">
-                <input id="issue-notes" type="text" placeholder="e.g. comp for referral, family member" value={issueForm.notes}
-                  onChange={e => setIssueForm(f => ({ ...f, notes: e.target.value }))} style={controlStyle} />
-              </Field>
-
-              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                <Button onClick={() => setShowIssue(false)} style={{ flex: 1 }}>Cancel</Button>
-                <Button variant="primary" onClick={handleIssue} disabled={issuing || !issueForm.passTemplateId} style={{ flex: 1 }}>
-                  {issuing ? 'Adding…' : 'Add pass'}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <IssuePassModal api={authedFetch} memberId={memberId} memberName={name} permissions={permissions}
+          onClose={() => setShowIssue(false)}
+          onIssued={async msg => { setShowIssue(false); if (msg) setToast(msg); await reloadPasses() }} />
       )}
 
       {editingDetails && member && (
