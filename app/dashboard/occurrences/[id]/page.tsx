@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState, useEffect, useCallback, useMemo } from 'react'
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, useParams } from 'next/navigation'
 import { Check, Download, Plus, Sparkles, UserPlus, X } from 'lucide-react'
@@ -320,6 +320,7 @@ export default function OccurrenceDetailPage() {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [waitlist, setWaitlist] = useState<WaitlistRosterEntry[]>([])
   const [bookingsLoading, setBookingsLoading] = useState(true)
+  const rosterLoadedRef = useRef(false)
   // The roster couldn't be loaded: say so, rather than showing an empty class.
   const [rosterError, setRosterError] = useState(false)
   const [notFound, setNotFound] = useState(false)
@@ -421,7 +422,9 @@ export default function OccurrenceDetailPage() {
   }, [occurrenceId])
 
   const refreshRoster = useCallback(async (org: string, t: string) => {
-    setBookingsLoading(true)
+    // "Loading…" only before the first load: after a check-in or cancel the current roster stays
+    // on screen and is swapped for the new one, so the table doesn't vanish and the page jump.
+    if (!rosterLoadedRef.current) setBookingsLoading(true)
     const [bookingsRes, waitlistRes] = await Promise.all([
       fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${org}/occurrences/${occurrenceId}/bookings`, {
         headers: { Authorization: `Bearer ${t}` }
@@ -433,6 +436,7 @@ export default function OccurrenceDetailPage() {
     if (bookingsRes.ok) setBookings(await bookingsRes.json())
     if (waitlistRes.ok) setWaitlist(await waitlistRes.json())
     setRosterError(!bookingsRes.ok || !waitlistRes.ok)
+    if (bookingsRes.ok) rosterLoadedRef.current = true
     setBookingsLoading(false)
     // Every roster change (check-in, cancel, guest…) is also an activity event: re-pull the feed.
     setActivityKey(k => k + 1)
