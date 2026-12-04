@@ -12,6 +12,7 @@ import { canManageMemberPasses, canResendMemberWelcome, canManageBookings, canVi
 import { can } from '@/lib/permissions'
 import MemberMembershipsCard from './MemberMembershipsCard'
 import MemberNotesLog from './MemberNotesLog'
+import MemberClassHistory from './MemberClassHistory'
 import UnpaidPassActions from './UnpaidPassActions'
 import EditMemberDetailsModal from './EditMemberDetailsModal'
 import ActivityFeed from '@/app/components/ActivityFeed'
@@ -219,6 +220,7 @@ export default function MemberDetailPage() {
   const [upcoming, setUpcoming] = useState<UpcomingBooking[]>([])
 
   const [expandedPassId, setExpandedPassId] = useState<string | null>(null)
+  const [showPastPasses, setShowPastPasses] = useState(false)
   const [managingPassId, setManagingPassId] = useState<string | null>(null)
   const [passLedgers, setPassLedgers] = useState<Record<string, LedgerEntry[]>>({})
   // booking_id -> "Sat 17 Oct, 7:00 am" for ledger rows tied to a booking.
@@ -405,11 +407,109 @@ export default function MemberDetailPage() {
     b.member_pass?.pass_template?.name
     ?? (b.payment_type === 'membership' ? b.membership_name ?? 'Membership' : null)
     ?? (b.payment_type === 'card' ? 'Drop-in' : b.payment_type === 'manual' ? 'Paid to the studio' : b.payment_type === 'free' || b.payment_type === 'admin_waived' ? 'Free' : null)
+  // Used up and expired passes, newest first: folded away under the current ones.
+  const pastPasses = passes.filter(p => p.status === 'expired' || p.status === 'exhausted')
+    .sort((x, y) => Date.parse(y.expires_at) - Date.parse(x.expires_at))
   const name = (member && displayName(member)) || 'Member'
   const activity = member ? memberActivity(member.auth_provisioned_at, member.last_seen_at, member.welcome_pending) : null
   const notSignedIn = activity != null && activity.kind !== 'seen'
   const nowMs = Date.now()
   const showActivity = canViewEntityActivity(roles) && !!orgId && !!token
+
+  // One pass row (name, credits, expiry, status, Manage, History); used for current and past passes.
+  const renderPass = (p: MemberPass) => {
+    const isCredit = p.credits_total !== null
+    const open = expandedPassId === p.id
+    const entries = passLedgers[p.id]
+    const ratio = isCredit && p.credits_total ? (p.credits_remaining ?? 0) / p.credits_total : 1
+    const daysLeft = Math.ceil((Date.parse(p.expires_at) - nowMs) / 864e5)
+    const past = p.status === 'expired' || p.status === 'exhausted'
+    const expiryWarn = !past && daysLeft <= 7
+    const s = passStatusChip[p.status] ?? { label: p.status, tone: 'neutral' as const }
+    return (
+      <div key={p.id} style={{ borderTop: `1px solid ${color.divider}` }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '14px 20px' }}>
+          <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>
+              {p.pass_template?.name ?? 'Pass'}
+              {p.notes ? <span style={{ fontWeight: 400, color: color.muted }}> · {p.notes}</span> : null}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {isCredit && (
+                <div aria-hidden style={{ width: 160, height: 6, borderRadius: 3, background: color.track, overflow: 'hidden' }}>
+                  <div style={{ width: `${Math.round(Math.min(ratio, 1) * 100)}%`, height: '100%', background: ratio <= 0.2 ? color.lowBar : color.primary }} />
+                </div>
+              )}
+              <span style={{ fontSize: 14, color: color.ink2, ...tabularNums }}>
+                {isCredit ? `${p.credits_remaining} of ${p.credits_total} credits left` : 'Unlimited classes'}
+              </span>
+            </div>
+          </div>
+          <span style={{ fontSize: 14, color: expiryWarn ? color.warnInk : color.ink2, fontWeight: expiryWarn ? 600 : 400, ...tabularNums }}>
+            {daysLeft < 0 ? 'Expired' : 'Expires'} {formatDayMonth(p.expires_at, timeZone)}
+          </span>
+          <Chip tone={s.tone}>{s.label}</Chip>
+          {canManageMemberPasses(roles) && (
+            <button type="button" onClick={() => setManagingPassId(p.id)} aria-label={`Manage ${p.pass_template?.name ?? 'pass'}`}
+              className={`${ui.button} ${ui.focusable}`} style={buttonStyle('secondary', 'sm')}>
+              Manage
+            </button>
+          )}
+          {(isCredit || showActivity) && (
+            <button type="button" onClick={() => togglePassHistory(p.id)} aria-expanded={open}
+              className={`${ui.button} ${ui.focusable}`} style={buttonStyle('secondary', 'sm')}>
+              {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}History
+            </button>
+          )}
+        </div>
+        {p.payment_status === 'unpaid' && (
+          <UnpaidPassActions api={authedFetch} passId={p.id} passName={p.pass_template?.name ?? 'Pass'}
+            amount={p.price ?? 0} currency={currency} reason={p.price_reason ?? null}
+            reminderSentAt={p.payment_reminder_sent_at ?? null} timeZone={timeZone}
+            canMarkPaid={can(permissions, 'pass.mark_paid')}
+            canRemind={can(permissions, 'pass.send_payment_reminder')}
+            onChanged={msg => { setToast(msg); reloadPasses() }} />
+        )}
+        {open && (
+          <div style={{ padding: '0 20px 14px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {!isCredit ? null : !entries ? (
+              <p style={{ margin: 0, fontSize: 14, color: color.muted }}>Loading history…</p>
+            ) : entries.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 14, color: color.muted }}>No credit movements.</p>
+            ) : (
+              <div style={{ border: `1px solid ${color.divider}`, borderRadius: radius.control, overflow: 'hidden' }}>
+                {entries.map((e, j) => (
+                  <div key={e.id} style={{
+                    display: 'grid', gridTemplateColumns: 'minmax(130px, 160px) 1fr 56px 56px', gap: 8, alignItems: 'center',
+                    padding: '8px 12px', fontSize: 14, borderTop: j ? `1px solid ${color.divider}` : 'none',
+                  }}>
+                    <span style={{ color: color.ink2, ...tabularNums }}>{formatShortDate(e.created_at, timeZone)}, {formatClock(e.created_at, timeZone)}</span>
+                    <span style={{ color: color.ink2 }}>
+                      {movementLabels[e.movement_type] ?? e.movement_type}
+                      {e.booking_id && bookingWhen[e.booking_id] ? ` (${bookingWhen[e.booking_id]})` : ''}
+                      {e.notes ? ` · ${e.notes}` : ''}
+                    </span>
+                    <span style={{ textAlign: 'right', fontWeight: 600, color: e.credits_delta < 0 ? color.dangerInk : color.primaryInk, ...tabularNums }}>
+                      {e.credits_delta > 0 ? '+' : ''}{e.credits_delta}
+                    </span>
+                    <span style={{ textAlign: 'right', color: color.muted, ...tabularNums }} title="Credits after">{e.credits_after}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {showActivity && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={smallCapsStyle}>Activity</span>
+                <ActivityFeed embedded orgId={orgId} token={token} entityType="member_pass" entityId={p.id}
+                  noun="pass" currency={currency} timeZone={timeZone} refreshKey={activityKey} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
 
   return (
     <div className={styles.shell}>
@@ -472,102 +572,27 @@ export default function MemberDetailPage() {
                       )} />
                       {activePasses.length === 0 ? (
                         <p style={{ margin: 0, padding: '4px 20px 18px', fontSize: 15, color: color.muted }}>No active passes.</p>
-                      ) : activePasses.map(p => {
-                        const isCredit = p.credits_total !== null
-                        const open = expandedPassId === p.id
-                        const entries = passLedgers[p.id]
-                        const ratio = isCredit && p.credits_total ? (p.credits_remaining ?? 0) / p.credits_total : 1
-                        const daysLeft = Math.ceil((Date.parse(p.expires_at) - nowMs) / 864e5)
-                        const s = passStatusChip[p.status] ?? { label: p.status, tone: 'neutral' as const }
-                        return (
-                          <div key={p.id} style={{ borderTop: `1px solid ${color.divider}` }}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '14px 20px' }}>
-                              <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                <span style={{ fontSize: 16, fontWeight: 600 }}>
-                                  {p.pass_template?.name ?? 'Pass'}
-                                  {p.notes ? <span style={{ fontWeight: 400, color: color.muted }}> · {p.notes}</span> : null}
-                                </span>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                  {isCredit && (
-                                    <div aria-hidden style={{ width: 160, height: 6, borderRadius: 3, background: color.track, overflow: 'hidden' }}>
-                                      <div style={{ width: `${Math.round(Math.min(ratio, 1) * 100)}%`, height: '100%', background: ratio <= 0.2 ? color.lowBar : color.primary }} />
-                                    </div>
-                                  )}
-                                  <span style={{ fontSize: 14, color: color.ink2, ...tabularNums }}>
-                                    {isCredit ? `${p.credits_remaining} of ${p.credits_total} credits left` : 'Unlimited classes'}
-                                  </span>
-                                </div>
-                              </div>
-                              <span style={{ fontSize: 14, color: daysLeft <= 7 ? color.warnInk : color.ink2, fontWeight: daysLeft <= 7 ? 600 : 400, ...tabularNums }}>
-                                Expires {formatDayMonth(p.expires_at, timeZone)}
-                              </span>
-                              <Chip tone={s.tone}>{s.label}</Chip>
-                              {canManageMemberPasses(roles) && (
-                                <button type="button" onClick={() => setManagingPassId(p.id)} aria-label={`Manage ${p.pass_template?.name ?? 'pass'}`}
-                                  className={`${ui.button} ${ui.focusable}`} style={buttonStyle('secondary', 'sm')}>
-                                  Manage
-                                </button>
-                              )}
-                              {(isCredit || showActivity) && (
-                                <button type="button" onClick={() => togglePassHistory(p.id)} aria-expanded={open}
-                                  className={`${ui.button} ${ui.focusable}`} style={buttonStyle('secondary', 'sm')}>
-                                  {open ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}History
-                                </button>
-                              )}
-                            </div>
-                            {p.payment_status === 'unpaid' && (
-                              <UnpaidPassActions api={authedFetch} passId={p.id} passName={p.pass_template?.name ?? 'Pass'}
-                                amount={p.price ?? 0} currency={currency} reason={p.price_reason ?? null}
-                                reminderSentAt={p.payment_reminder_sent_at ?? null} timeZone={timeZone}
-                                canMarkPaid={can(permissions, 'pass.mark_paid')}
-                                canRemind={can(permissions, 'pass.send_payment_reminder')}
-                                onChanged={msg => { setToast(msg); reloadPasses() }} />
-                            )}
-                            {open && (
-                              <div style={{ padding: '0 20px 14px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-                                {!isCredit ? null : !entries ? (
-                                  <p style={{ margin: 0, fontSize: 14, color: color.muted }}>Loading history…</p>
-                                ) : entries.length === 0 ? (
-                                  <p style={{ margin: 0, fontSize: 14, color: color.muted }}>No credit movements.</p>
-                                ) : (
-                                  <div style={{ border: `1px solid ${color.divider}`, borderRadius: radius.control, overflow: 'hidden' }}>
-                                    {entries.map((e, j) => (
-                                      <div key={e.id} style={{
-                                        display: 'grid', gridTemplateColumns: 'minmax(130px, 160px) 1fr 56px 56px', gap: 8, alignItems: 'center',
-                                        padding: '8px 12px', fontSize: 14, borderTop: j ? `1px solid ${color.divider}` : 'none',
-                                      }}>
-                                        <span style={{ color: color.ink2, ...tabularNums }}>{formatShortDate(e.created_at, timeZone)}, {formatClock(e.created_at, timeZone)}</span>
-                                        <span style={{ color: color.ink2 }}>
-                                          {movementLabels[e.movement_type] ?? e.movement_type}
-                                          {e.booking_id && bookingWhen[e.booking_id] ? ` (${bookingWhen[e.booking_id]})` : ''}
-                                          {e.notes ? ` · ${e.notes}` : ''}
-                                        </span>
-                                        <span style={{ textAlign: 'right', fontWeight: 600, color: e.credits_delta < 0 ? color.dangerInk : color.primaryInk, ...tabularNums }}>
-                                          {e.credits_delta > 0 ? '+' : ''}{e.credits_delta}
-                                        </span>
-                                        <span style={{ textAlign: 'right', color: color.muted, ...tabularNums }} title="Credits after">{e.credits_after}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                                {showActivity && (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                    <span style={smallCapsStyle}>Activity</span>
-                                    <ActivityFeed embedded orgId={orgId} token={token} entityType="member_pass" entityId={p.id}
-                                      noun="pass" currency={currency} timeZone={timeZone} refreshKey={activityKey} />
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })}
+                      ) : activePasses.map(renderPass)}
+                      {pastPasses.length > 0 && (
+                        <div style={{ borderTop: `1px solid ${color.divider}` }}>
+                          <button type="button" onClick={() => setShowPastPasses(o => !o)} aria-expanded={showPastPasses}
+                            className={ui.focusable}
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', minHeight: 44, padding: '0 20px', border: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: color.ink2, cursor: 'pointer', textAlign: 'left' }}>
+                            {showPastPasses ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+                            Past passes ({pastPasses.length})
+                          </button>
+                          {showPastPasses && pastPasses.map(renderPass)}
+                        </div>
+                      )}
                     </Card>
 
                     {canManageMemberMemberships(roles) && (
                       <MemberMembershipsCard orgId={orgId} token={token} memberId={memberId} memberName={name}
                         onChanged={() => setActivityKey(k => k + 1)} />
                     )}
+
+                    <MemberClassHistory api={authedFetch} memberId={memberId} timeZone={timeZone} currency={currency}
+                      legacyCount={member.legacy_sessions_attended} />
 
                     <Card style={{ overflow: 'hidden' }} aria-labelledby="orders-heading">
                       <SectionHead id="orders-heading" title="Orders" action={orders.length > 0 && (
