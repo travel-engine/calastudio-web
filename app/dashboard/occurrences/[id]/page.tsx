@@ -13,6 +13,7 @@ import { displayName, teacherName } from '@/lib/names'
 import AddMemberModal from '@/app/components/AddMemberModal'
 import CancelOccurrenceModal from '@/app/components/CancelOccurrenceModal'
 import ClassActivity from '@/app/components/ClassActivity'
+import IssuePassModal from '@/app/components/IssuePassModal'
 import { dayKey, formatClock, formatShortDate } from '@/lib/dates'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
 import { Breadcrumb, Button, Card, CheckRow, Chip, EmptyState, Field, Modal, PageHeader, alertStyle, buttonStyle, controlStyle, smallCapsStyle, type ChipTone } from '@/app/components/admin'
@@ -539,6 +540,8 @@ export default function OccurrenceDetailPage() {
   }
 
   const [addGuests, setAddGuests] = useState<{ bookingId: string; count: number } | null>(null)
+  // Adding a guest when no pass can pay: the booking whose member is getting a new pass first.
+  const [issueFor, setIssueFor] = useState<Booking | null>(null)
   const handleAddGuests = async (b: Booking, count: number) => {
     setManageBusy(true)
     setManageError('')
@@ -1429,7 +1432,7 @@ export default function OccurrenceDetailPage() {
                                     Cancel
                                   </button>
                                 )}
-                                {b.status === 'confirmed' && b.can_add_guests && !b.add_guests_needs_pass && (b.max_more_guests ?? 0) > 0 && can(permissions, 'booking.add_guests') && addGuests?.bookingId !== b.id && (
+                                {b.status === 'confirmed' && b.can_add_guests && (b.max_more_guests ?? 0) > 0 && can(permissions, 'booking.add_guests') && addGuests?.bookingId !== b.id && (
                                   <Button size="sm" onClick={() => setAddGuests({ bookingId: b.id, count: 1 })} disabled={manageBusy}>
                                     Add guest<span className={styles.srOnly}> for {memberName(b)}</span>
                                   </Button>
@@ -1452,6 +1455,19 @@ export default function OccurrenceDetailPage() {
                             {addGuests?.bookingId === b.id && (
                               <tr>
                                 <td colSpan={4} style={{ ...td, borderTop: 'none', paddingTop: 0 }}>
+                                  {b.add_guests_needs_pass ? (
+                                    // None of their passes can pay for a guest: add one first (paid now or pay later),
+                                    // then this panel turns into the guest picker once the roster refreshes.
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingLeft: 48 }}>
+                                      <span style={{ fontSize: 14, color: color.ink2 }}>
+                                        {memberName(b)} has no pass credit left for a guest.{can(permissions, 'pass.issue') ? '' : ' Ask an admin to add a pass for them first.'}
+                                      </span>
+                                      {can(permissions, 'pass.issue') && b.user_id && (
+                                        <Button size="sm" variant="primary" onClick={() => setIssueFor(b)} disabled={manageBusy}>Add a pass</Button>
+                                      )}
+                                      <Button size="sm" onClick={() => setAddGuests(null)} disabled={manageBusy}>Cancel</Button>
+                                    </div>
+                                  ) : (
                                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingLeft: 48 }}>
                                     <select aria-label={`Number of guests to add for ${memberName(b)}`} value={addGuests.count}
                                       onChange={e => setAddGuests({ bookingId: b.id, count: Number(e.target.value) })} style={{ ...controlStyle, width: 'auto' }}>
@@ -1467,6 +1483,7 @@ export default function OccurrenceDetailPage() {
                                       </span>
                                     )}
                                   </div>
+                                  )}
                                 </td>
                               </tr>
                             )}
@@ -1632,6 +1649,12 @@ export default function OccurrenceDetailPage() {
             </div>
           </div>
         </div>
+      )}
+      {issueFor && issueFor.user_id && (
+        <IssuePassModal api={authedFetch} memberId={issueFor.user_id} memberName={memberName(issueFor)} permissions={permissions}
+          intro={`${memberName(issueFor)} has no pass credit left for a guest. Add a pass, then add the guest.`}
+          onClose={() => setIssueFor(null)}
+          onIssued={async () => { setIssueFor(null); await refreshRoster(orgId, token) }} />
       )}
     </div>
   )
