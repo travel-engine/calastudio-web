@@ -11,6 +11,7 @@ import {
   ChartFrame, ReportState, type Col, AXIS, GRID, tilesGrid, monthLabel, tooltipStyle,
 } from './lib'
 import { formatShortDate } from '@/lib/dates'
+import AttendanceMilestones from './AttendanceMilestones'
 
 interface MonthlyGrowth { month: string; new_members: number; total_members: number }
 interface AtRiskMember { member_id: string; name: string; last_booking_date: string | null }
@@ -76,18 +77,11 @@ export default function MembersTab({ ctx, range }: { ctx: OrgCtx; range: Range }
         </ChartFrame>
       </Panel>
 
+      <AttendanceMilestones ctx={ctx} range={range} />
+
       <div className={styles.cols2}>
         <Panel title="By person type">
           <RankedList items={data.person_types.map(p => ({ label: cap(p.person_type) || 'Unspecified', value: p.count }))} />
-        </Panel>
-        <Panel title="Members to win back" subtitle="No recent bookings" flush>
-          <Table cols={atRiskCols} rows={data.at_risk} keyOf={r => r.member_id} empty="Everyone has booked recently." minWidth={320} />
-        </Panel>
-      </div>
-
-      <div className={styles.cols2}>
-        <Panel title="Top by attendance">
-          <RankedList items={data.top_by_attendance.map(m => ({ label: m.name, value: m.value }))} />
         </Panel>
         <Panel title="Top by spend">
           <RankedList
@@ -96,6 +90,10 @@ export default function MembersTab({ ctx, range }: { ctx: OrgCtx; range: Range }
           />
         </Panel>
       </div>
+
+      <Panel title="Members to win back" subtitle="No recent bookings" flush>
+        <Table cols={atRiskCols} rows={data.at_risk} keyOf={r => r.member_id} empty="Everyone has booked recently." minWidth={320} />
+      </Panel>
 
       {data.waiver_compliance.members.length > 0 && (
         <Panel

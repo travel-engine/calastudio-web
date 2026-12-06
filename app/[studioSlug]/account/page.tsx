@@ -46,6 +46,8 @@ interface Profile {
   roles: string[]
   join_date: string
   total_sessions_attended: number
+  // Includes classes imported from before CalaStudio (newer API).
+  classes_attended?: number
 }
 
 interface Booking {
@@ -1172,7 +1174,7 @@ function MemberAccountContent() {
                   <div>
                     <div style={{ fontSize: '15px', color: 'var(--text-meta)' }}>{profile.email}</div>
                     <div style={{ fontSize: '14px', color: 'var(--text-label)', marginTop: '2px' }}>
-                      Member since {formatDayMonth(profile.join_date)} · {profile.total_sessions_attended} session{profile.total_sessions_attended !== 1 ? 's' : ''} attended
+                      Member since {formatDayMonth(profile.join_date)} · {profile.classes_attended ?? profile.total_sessions_attended} session{(profile.classes_attended ?? profile.total_sessions_attended) !== 1 ? 's' : ''} attended
                     </div>
                   </div>
                 </div>

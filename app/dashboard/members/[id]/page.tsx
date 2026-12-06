@@ -46,6 +46,8 @@ interface MemberDetail {
   last_seen_at: string | null
   auth_provisioned_at: string | null
   total_sessions_attended: number
+  // Includes classes imported from before CalaStudio (API adds it; older API: fall back).
+  classes_attended?: number
   // Start of the latest class they were marked attended at (API); null = never, absent = older API.
   last_attended_at?: string | null
   // From a migration import (API #85): classes attended in the studio's previous system.
@@ -455,7 +457,7 @@ export default function MemberDetailPage() {
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 14px', fontSize: 14, color: color.muted, ...tabularNums }}>
                       {member.join_date && <span>Joined <strong style={statStrong}>{joinedDate(member.join_date)}</strong></span>}
-                      <span><strong style={statStrong}>{member.total_sessions_attended}</strong> {member.total_sessions_attended === 1 ? 'class' : 'classes'}</span>
+                      {(() => { const n = member.classes_attended ?? member.total_sessions_attended + (member.legacy_sessions_attended ?? 0); return <span><strong style={statStrong}>{n}</strong> {n === 1 ? 'class' : 'classes'}</span> })()}
                       {member.last_attended_at !== undefined && (
                         <span>Last class <strong style={statStrong}>{member.last_attended_at ? formatDaysAgo(member.last_attended_at, timeZone) : 'none yet'}</strong></span>
                       )}
