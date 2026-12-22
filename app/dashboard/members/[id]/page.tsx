@@ -21,6 +21,7 @@ import ManagePassModal from '@/app/components/ManagePassModal'
 import { displayName } from '@/lib/names'
 import { formatClock, formatDayMonth, formatDaysAgo, formatRelativeShort, formatShortDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
+import { memberTypeLabel, type MemberTypeReview } from '@/lib/memberTypes'
 import { memberActivity, memberActivityLabel } from '@/lib/members'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
 import { Breadcrumb, Button, Card, Chip, EmptyState, buttonStyle, cardStyle, smallCapsStyle, type ChipTone } from '@/app/components/admin'
@@ -38,7 +39,11 @@ interface MemberDetail {
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
   address: string | null
-  person_type: string | null
+  person_type: string | null // set by staff; null = follows the date of birth
+  // What applies today, where it came from, and whether staff should look at it.
+  member_type?: string | null
+  member_type_source?: 'staff' | 'date_of_birth' | null
+  member_type_review?: MemberTypeReview
   gender: string | null
   roles: string[]
   join_date: string
@@ -128,9 +133,6 @@ const orderTypeLabels: Record<string, string> = {
 
 const genderLabels: Record<string, string> = {
   male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say',
-}
-const personTypeLabels: Record<string, string> = {
-  adult: 'Adult', child: 'Child', senior: 'Senior', student: 'Student',
 }
 
 // Status words carry the meaning; tone reinforces it. "Pending" reads as "Awaiting payment" (handoff).
@@ -464,7 +466,8 @@ export default function MemberDetailPage() {
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                       {staffRoleLabel(member.roles) && <Chip tone="info">{staffRoleLabel(member.roles)}</Chip>}
-                      {member.person_type && <Chip>{personTypeLabels[member.person_type] ?? member.person_type}</Chip>}
+                      {(member.member_type ?? member.person_type) && <Chip>{memberTypeLabel((member.member_type ?? member.person_type) as string)}</Chip>}
+                      {member.member_type_review === 'check' && <Chip tone="warn">Check member type</Chip>}
                       {activity?.kind === 'seen'
                         ? <Chip>Active {formatRelativeShort(activity.at)}</Chip>
                         : activity && <Chip tone="warn">{activity.kind === 'never' ? "Hasn't signed in yet" : memberActivityLabel(activity)}</Chip>}
@@ -598,6 +601,8 @@ export default function MemberDetailPage() {
                       <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '14px 20px' }}>
                         {[
                           ['Date of birth', member.date_of_birth ? formatDayMonth(member.date_of_birth) : null],
+                          ['Member type', member.member_type
+                            ? `${memberTypeLabel(member.member_type)}, ${member.member_type_source === 'staff' ? 'set by staff' : 'from date of birth'}` : null],
                           ['Emergency contact', member.emergency_contact_name
                             ? `${member.emergency_contact_name}${member.emergency_contact_phone ? ` · ${member.emergency_contact_phone}` : ''}` : null],
                           ['Address', member.address],

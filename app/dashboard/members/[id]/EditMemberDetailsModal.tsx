@@ -3,12 +3,13 @@
 import { useState } from 'react'
 import { color } from '@/lib/ui/tokens'
 import { Button, Field, Modal, alertStyle, controlStyle } from '@/app/components/admin'
+import { MEMBER_TYPES, dateOfBirthLimits } from '@/lib/memberTypes'
 
 // "Edit details" on the member page. PATCH /members/{id} (permission member.edit_details).
 // Email is never editable here: it's how the member signs in, so they change it themselves.
-// A person's name, phone, date of birth, emergency contact and address are shared with every
-// studio they belong to; when they also belong to another studio the API reports
-// shared_details_editable = false and only this studio's own fields (person type, gender) can change.
+// A person's name, phone, emergency contact and address are shared with every studio they belong to;
+// when they also belong to another studio the API reports shared_details_editable = false and those
+// are read-only here. Date of birth stays editable: once saved, only staff can correct it.
 
 export interface EditableMember {
   first_name: string
@@ -24,10 +25,6 @@ export interface EditableMember {
   shared_details_editable?: boolean
 }
 
-const PERSON_TYPES = [
-  { value: 'adult', label: 'Adult' }, { value: 'senior', label: 'Senior' },
-  { value: 'student', label: 'Student' }, { value: 'child', label: 'Child' },
-]
 const GENDERS = [
   { value: 'female', label: 'Female' }, { value: 'male', label: 'Male' },
   { value: 'other', label: 'Other' }, { value: 'prefer_not_to_say', label: 'Prefer not to say' },
@@ -65,14 +62,15 @@ export default function EditMemberDetailsModal<T extends EditableMember>({ api, 
       ...(shared ? {
         first_name: form.first_name,
         last_name: form.last_name,
-        // "" clears a text field (the API treats null as "leave as is"); a date can't be cleared.
+        // "" clears a text field (the API treats null as "leave as is").
         phone: form.phone,
-        date_of_birth: form.date_of_birth || null,
         emergency_contact_name: form.emergency_contact_name,
         emergency_contact_phone: form.emergency_contact_phone,
         address: form.address,
       } : {}),
-      person_type: form.person_type || null,
+      // A date can't be cleared; "" for the type means "follow the date of birth".
+      date_of_birth: form.date_of_birth || null,
+      person_type: form.person_type,
       gender: form.gender || null,
     }
     try {
@@ -103,7 +101,7 @@ export default function EditMemberDetailsModal<T extends EditableMember>({ api, 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {ro && (
           <div style={alertStyle('warn')}>
-            This member also belongs to another studio, so their name and contact details are shared. Only they can change those, in their account. You can still set their person type and gender here.
+            This member also belongs to another studio, so their name and contact details are shared. Only they can change those, in their account. You can still set their date of birth, member type and gender here.
           </div>
         )}
         <div style={two}>
@@ -121,8 +119,8 @@ export default function EditMemberDetailsModal<T extends EditableMember>({ api, 
           <Field label="Phone (optional)" htmlFor="ed-phone">
             <input id="ed-phone" type="tel" value={form.phone} onChange={set('phone')} disabled={ro} style={controlStyle} autoComplete="off" />
           </Field>
-          <Field label="Date of birth (optional)" htmlFor="ed-dob">
-            <input id="ed-dob" type="date" value={form.date_of_birth} onChange={set('date_of_birth')} disabled={ro} style={controlStyle} />
+          <Field label="Date of birth (optional)" htmlFor="ed-dob" hint="Members can add this once. After that, only staff can change it.">
+            <input id="ed-dob" type="date" {...dateOfBirthLimits()} aria-describedby="ed-dob-hint" value={form.date_of_birth} onChange={set('date_of_birth')} style={controlStyle} />
           </Field>
         </div>
         <div style={two}>
@@ -137,10 +135,10 @@ export default function EditMemberDetailsModal<T extends EditableMember>({ api, 
           <input id="ed-address" value={form.address} onChange={set('address')} disabled={ro} style={controlStyle} autoComplete="off" />
         </Field>
         <div style={two}>
-          <Field label="Person type" htmlFor="ed-ptype">
+          <Field label="Member type" htmlFor="ed-ptype">
             <select id="ed-ptype" value={form.person_type} onChange={set('person_type')} style={controlStyle}>
-              <option value="">Not set</option>
-              {PERSON_TYPES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              <option value="">{form.date_of_birth ? 'From date of birth' : 'Not set'}</option>
+              {MEMBER_TYPES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </Field>
           <Field label="Gender" htmlFor="ed-gender">

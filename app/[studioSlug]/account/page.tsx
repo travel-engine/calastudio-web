@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, Suspense } from 'react'
 import { useParams, useSearchParams, usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { PASSWORD_HINT, authErrorMessage, passwordProblem } from '@/lib/passwordPolicy'
+import { dateOfBirthFromMetadata, dateOfBirthLimits } from '@/lib/memberTypes'
 import { displayName, isNameRequiredError, namesFromMetadata } from '@/lib/names'
 import { formatDayMonth, formatShortDate, formatTimeRange, formatWhen } from '@/lib/dates'
 import { setRememberChoice, clearRememberChoice, isSessionExpiredByPolicy } from '@/lib/authRemember'
@@ -41,7 +42,7 @@ interface Profile {
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
   address: string | null
-  person_type: string | null
+  date_of_birth_locked?: boolean
   gender: string | null
   roles: string[]
   join_date: string
@@ -266,6 +267,7 @@ function MemberAccountContent() {
   const [nameError, setNameError] = useState('')
   const [nameBusy, setNameBusy] = useState(false)
   const [phone, setPhone] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
   const [rememberMe, setRememberMe] = useState(true)
   const [authBusy, setAuthBusy] = useState(false)
   const [authMessage, setAuthMessage] = useState('')
@@ -310,10 +312,11 @@ function MemberAccountContent() {
 
   const [profileForm, setProfileForm] = useState({
     first_name: '', last_name: '', phone: '', date_of_birth: '', emergency_contact_name: '',
-    emergency_contact_phone: '', address: '', person_type: '', gender: ''
+    emergency_contact_phone: '', address: '', gender: ''
   })
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileSaved, setProfileSaved] = useState(false)
+  const [profileError, setProfileError] = useState('')
   const [cancellingId, setCancellingId] = useState('')
   const [cancelError, setCancelError] = useState('')
   // Home's Next class card: which booking is asking "Cancel this class?", and a key that makes Home
@@ -332,7 +335,7 @@ function MemberAccountContent() {
   const [agreeWaiver, setAgreeWaiver] = useState(false)
   const [agreementsBusy, setAgreementsBusy] = useState(false)
   const [agreementsError, setAgreementsError] = useState('')
-  const [pendingAuth, setPendingAuth] = useState<{ token: string; meta: { first_name?: string; last_name?: string; phone?: string } } | null>(null)
+  const [pendingAuth, setPendingAuth] = useState<{ token: string; meta: { first_name?: string; last_name?: string; phone?: string; date_of_birth?: string } } | null>(null)
 
   // A 401 means Supabase no longer knows this sign-in (ended elsewhere): clear it and show the
   // sign-in form with a note, rather than an account page where nothing loads.
@@ -353,13 +356,13 @@ function MemberAccountContent() {
     return res
   }, [apiUrl, orgId, accessToken, endDeadSession])
 
-  const resolveMembership = useCallback(async (token: string, meta: { first_name?: string; last_name?: string; phone?: string }) => {
+  const resolveMembership = useCallback(async (token: string, meta: { first_name?: string; last_name?: string; phone?: string; date_of_birth?: string }) => {
     try {
       const res = await fetch(`${apiUrl}/api/public/${studioSlug}/members/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          first_name: meta.first_name ?? '', last_name: meta.last_name ?? '', phone: meta.phone || null,
+          first_name: meta.first_name ?? '', last_name: meta.last_name ?? '', phone: meta.phone || null, date_of_birth: meta.date_of_birth || null,
           accept_terms: agreeTerms, accept_waiver: agreeWaiver,
         })
       })
@@ -438,7 +441,7 @@ function MemberAccountContent() {
           // Email sign-up stores full_name; Google / Apple give it under their own keys.
           const meta = session.user.user_metadata as Record<string, unknown> | undefined
           const phone = typeof meta?.phone === 'string' ? meta.phone : undefined
-          await resolveMembership(session.access_token, { ...namesFromMetadata(meta), phone })
+          await resolveMembership(session.access_token, { ...namesFromMetadata(meta), phone, date_of_birth: dateOfBirthFromMetadata(meta) })
         }
       } finally {
         setChecking(false)
@@ -484,7 +487,6 @@ function MemberAccountContent() {
             emergency_contact_name: p.emergency_contact_name ?? '',
             emergency_contact_phone: p.emergency_contact_phone ?? '',
             address: p.address ?? '',
-            person_type: p.person_type ?? '',
             gender: p.gender ?? '',
           })
         }
@@ -513,7 +515,7 @@ function MemberAccountContent() {
     setRememberChoice(rememberMe)
     setAccessToken(data.session.access_token)
     const meta = data.session.user.user_metadata as Record<string, unknown> | undefined
-    await resolveMembership(data.session.access_token, { ...namesFromMetadata(meta), phone: typeof meta?.phone === 'string' ? meta.phone : undefined })
+    await resolveMembership(data.session.access_token, { ...namesFromMetadata(meta), phone: typeof meta?.phone === 'string' ? meta.phone : undefined, date_of_birth: dateOfBirthFromMetadata(meta) })
     setAuthBusy(false)
   }
 
@@ -529,14 +531,14 @@ function MemberAccountContent() {
       email, password,
       options: {
         // signup_studio: the API sends the verification email under this studio's name (07 §7.3).
-        data: { full_name: `${first} ${last}`, first_name: first, last_name: last, phone: phone || null, signup_studio: studioSlug },
+        data: { full_name: `${first} ${last}`, first_name: first, last_name: last, phone: phone || null, date_of_birth: dateOfBirth || null, signup_studio: studioSlug },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=${studioPath(studioSlug, '/account')}`,
       },
     })
     if (error) { setAuthMessage(authErrorMessage(error)); setAuthBusy(false); return }
     if (data.session) {
       setAccessToken(data.session.access_token)
-      await resolveMembership(data.session.access_token, { first_name: first, last_name: last, phone })
+      await resolveMembership(data.session.access_token, { first_name: first, last_name: last, phone, date_of_birth: dateOfBirth || undefined })
     } else {
       setAuthMessage(`Check your email for a link to finish signing up. It comes from ${org?.name ?? 'your studio'}. If it's not in your inbox within a minute, check your Junk or Spam folder.`)
     }
@@ -567,6 +569,7 @@ function MemberAccountContent() {
   const handleSaveProfile = async () => {
     setSavingProfile(true)
     setProfileSaved(false)
+    setProfileError('')
     try {
       const res = await authedFetch('/members/me', {
         method: 'PATCH',
@@ -579,11 +582,13 @@ function MemberAccountContent() {
           emergency_contact_name: profileForm.emergency_contact_name || null,
           emergency_contact_phone: profileForm.emergency_contact_phone || null,
           address: profileForm.address || null,
-          person_type: profileForm.person_type || null,
           gender: profileForm.gender || null,
         })
       })
       if (res.ok) { setProfile(await res.json()); setProfileSaved(true) }
+      else setProfileError((await res.json().catch(() => null))?.error ?? "Couldn't save your changes. Please try again.")
+    } catch {
+      setProfileError("Couldn't reach the server. Please try again.")
     } finally {
       setSavingProfile(false)
     }
@@ -1052,10 +1057,17 @@ function MemberAccountContent() {
               <input type="email" value={email} onChange={e => setEmail(e.target.value)} style={inputStyle} />
             </div>
             {authMode === 'signup' && (
-              <div>
-                <label style={labelStyle}>Phone (optional)</label>
-                <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} style={inputStyle} />
-              </div>
+              <>
+                <div>
+                  <label style={labelStyle}>Phone (optional)</label>
+                  <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} style={inputStyle} />
+                </div>
+                <div>
+                  <label htmlFor="su-dob" style={labelStyle}>Date of birth (optional)</label>
+                  <input id="su-dob" type="date" autoComplete="bday" {...dateOfBirthLimits()} aria-describedby="su-dob-hint" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} style={inputStyle} />
+                  <p id="su-dob-hint" style={{ margin: '6px 0 0', fontSize: '14px', color: 'var(--text-meta)' }}>Some studios have child and senior prices. You can&apos;t change this later.</p>
+                </div>
+              </>
             )}
             <div>
               <label style={labelStyle}>Password</label>
@@ -1196,8 +1208,13 @@ function MemberAccountContent() {
 
                 <div className={styles.formGrid} style={{ marginBottom: '16px' }}>
                   <div>
-                    <label style={labelStyle}>Date of birth</label>
-                    <input type="date" value={profileForm.date_of_birth} onChange={e => setProfileForm(p => ({ ...p, date_of_birth: e.target.value }))} style={inputStyle} />
+                    <label htmlFor="pf-dob" style={labelStyle}>Date of birth</label>
+                    <input id="pf-dob" type="date" {...dateOfBirthLimits()} aria-describedby="pf-dob-hint" disabled={profile.date_of_birth_locked}
+                      value={profileForm.date_of_birth} onChange={e => setProfileForm(p => ({ ...p, date_of_birth: e.target.value }))}
+                      style={{ ...inputStyle, ...(profile.date_of_birth_locked ? { opacity: 0.7 } : {}) }} />
+                    <p id="pf-dob-hint" style={{ margin: '6px 0 0', fontSize: '14px', color: 'var(--text-meta)' }}>
+                      {profile.date_of_birth_locked ? 'Ask your studio if this needs correcting.' : "Check it before saving. You can't change it later."}
+                    </p>
                   </div>
                   <div>
                     <label style={labelStyle}>Gender</label>
@@ -1238,6 +1255,7 @@ function MemberAccountContent() {
                   {savingProfile ? 'Saving...' : 'Save changes'}
                 </button>
                 {profileSaved && <span style={{ marginLeft: '12px', fontSize: '15px', color: 'var(--ink)' }}>Saved.</span>}
+                {profileError && <div role="alert" style={{ marginTop: '12px', fontSize: '15px', color: 'var(--danger)' }}>{profileError}</div>}
 
                 <div style={{ marginTop: '28px', paddingTop: '24px', borderTop: '1px solid var(--line)' }}>
                   <div style={{ fontWeight: 600, fontSize: '14px', marginBottom: '6px' }}>Password</div>

@@ -7,7 +7,9 @@ import Sidebar from '@/app/components/Sidebar'
 import Forbidden from '@/app/components/Forbidden'
 import { canViewMembers, canImportMembers, canAddMember, staffRoleLabel } from '@/lib/roles'
 import { displayName } from '@/lib/names'
+import { can } from '@/lib/permissions'
 import { formatRelativeShort } from '@/lib/dates'
+import { MEMBER_TYPES, memberTypeLabel, type MemberTypeReview } from '@/lib/memberTypes'
 import { memberActivity, memberActivityLabel } from '@/lib/members'
 import AddMemberModal from '@/app/components/AddMemberModal'
 import ImportMembersModal from './ImportMembersModal'
@@ -29,6 +31,9 @@ interface Member {
   // Studio roles; staff (the owner is admin) get a chip so they don't read as ordinary members.
   roles?: string[]
   welcome_pending?: boolean
+  // The type that applies today (API works it out), and whether staff should look at it.
+  member_type?: string | null
+  member_type_review?: MemberTypeReview
 }
 
 // Sorting is display only, over the list already loaded. Name and email A→Z first; "Last active"
@@ -78,6 +83,11 @@ export default function MembersPage() {
 
   const [members, setMembers] = useState<Member[]>([])
   const [search, setSearch] = useState('')
+  // '' = everyone, 'review' = types staff should fill in or check, else one member type.
+  const [typeFilter, setTypeFilter] = useState('')
+  const [savingType, setSavingType] = useState('')
+  const [typeNote, setTypeNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [permissions, setPermissions] = useState<string[]>([])
   const [sort, setSort] = useState<SortState>({ key: 'name', dir: 'asc' })
 
   useEffect(() => {
@@ -124,6 +134,7 @@ export default function MembersPage() {
       setStudioName(typeof org.name === 'string' ? org.name : '')
       const myRoles: string[] = ctx.roles
       setRoles(myRoles)
+      setPermissions(ctx.permissions)
 
       if (!canViewMembers(myRoles)) {
         setForbidden(true)
@@ -159,11 +170,36 @@ export default function MembersPage() {
     await Promise.all([loadPendingWelcomes(), reloadMembers()])
   }
 
+  const toReview = members.filter(m => m.member_type_review).length
+  const hasTypes = members.some(m => m.member_type || m.member_type_review)
+  const reviewing = typeFilter === 'review'
+  const canEditType = can(permissions, 'member.edit_details')
+
   const filtered = sortMembers(members.filter(m =>
-    !search.trim() ||
-    displayName(m).toLowerCase().includes(search.toLowerCase()) ||
-    m.email.toLowerCase().includes(search.toLowerCase())
+    (!typeFilter || (reviewing ? !!m.member_type_review : m.member_type === typeFilter)) &&
+    (!search.trim() ||
+      displayName(m).toLowerCase().includes(search.toLowerCase()) ||
+      m.email.toLowerCase().includes(search.toLowerCase()))
   ), sort)
+
+  // '' hands the type back to the date of birth.
+  const setMemberType = async (m: Member, type: string) => {
+    setSavingType(m.id)
+    setTypeNote(null)
+    try {
+      const res = await authedFetch(`/members/${m.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ person_type: type }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) { setTypeNote({ ok: false, text: data?.error ?? "Couldn't save the member type. Please try again." }); return }
+      setMembers(prev => prev.map(x => x.id === m.id ? { ...x, member_type: data.member_type, member_type_review: data.member_type_review } : x))
+      setTypeNote({ ok: true, text: `${displayName(m)} is now ${memberTypeLabel(data.member_type ?? type)}.` })
+    } catch {
+      setTypeNote({ ok: false, text: "Couldn't reach the server. Please try again." })
+    } finally {
+      setSavingType('')
+    }
+  }
 
   if (loading) {
     return (
@@ -245,10 +281,26 @@ export default function MembersPage() {
                     {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </label>
+                {hasTypes && (
+                  <label>
+                    <span className={styles.srOnly}>Show member type</span>
+                    <select value={typeFilter} onChange={e => { setTypeFilter(e.target.value); setTypeNote(null) }} style={{ ...controlStyle, width: 'auto' }}>
+                      <option value="">All member types</option>
+                      {MEMBER_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                      {(toReview > 0 || reviewing) && <option value="review">Needs a type ({toReview})</option>}
+                    </select>
+                  </label>
+                )}
                 </div>
+                {reviewing && toReview > 0 && (
+                  <p style={{ margin: 0, fontSize: 14, color: color.muted }}>
+                    These members have no type or date of birth, or are set to Adult when their date of birth says child or senior.
+                  </p>
+                )}
+                {typeNote && <div role={typeNote.ok ? 'status' : 'alert'} style={alertStyle(typeNote.ok ? 'ok' : 'danger')}>{typeNote.text}</div>}
 
                 {filtered.length === 0 ? (
-                  <Card><EmptyState message={<>No members match &ldquo;{search}&rdquo;.</>} /></Card>
+                  <Card><EmptyState message={search.trim() ? <>No members match &ldquo;{search}&rdquo;.</> : reviewing ? 'Every member has a type.' : 'No members of this type.'} /></Card>
                 ) : (
                   <Card style={{ overflow: 'hidden' }} aria-label="Members">
                     <div className={styles.membersHead} role="row" style={{
@@ -261,6 +313,25 @@ export default function MembersPage() {
                     {filtered.map((m, i) => {
                       const activity = memberActivity(m.auth_provisioned_at, m.last_seen_at, m.welcome_pending)
                       const staff = staffRoleLabel(m.roles)
+                      if (reviewing && canEditType) {
+                        const check = m.member_type_review === 'check'
+                        return (
+                          <div key={m.id} style={{
+                            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', padding: '10px 20px',
+                            borderTop: i ? `1px solid ${color.divider}` : 'none',
+                          }}>
+                            <span style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                              <Link href={`/dashboard/members/${m.id}`} className={ui.focusable} style={{ fontSize: 15, fontWeight: 600, color: color.ink, textDecoration: 'none' }}>{displayName(m)}</Link>
+                              <span style={{ fontSize: 14, color: color.muted, overflow: 'hidden', textOverflow: 'ellipsis' }}>{check ? "Set to Adult, but their date of birth doesn't match" : m.email}</span>
+                            </span>
+                            <select aria-label={`Member type for ${displayName(m)}`} disabled={savingType === m.id}
+                              value={check ? 'adult' : 'none'} onChange={e => setMemberType(m, e.target.value)} style={{ ...controlStyle, width: 'auto' }}>
+                              {check ? <option value="">Use date of birth</option> : <option value="none" disabled>Choose a type…</option>}
+                              {MEMBER_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                            </select>
+                          </div>
+                        )
+                      }
                       return (
                         <Link key={m.id} href={`/dashboard/members/${m.id}`} className={`${ui.rowLink} ${ui.focusable}`}
                           style={{
