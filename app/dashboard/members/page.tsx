@@ -85,6 +85,11 @@ export default function MembersPage() {
   const [search, setSearch] = useState('')
   // '' = everyone, 'review' = types staff should fill in or check, else one member type.
   const [typeFilter, setTypeFilter] = useState('')
+  // /dashboard/members?type=review opens on the members who need a type (linked from Discounts).
+  useEffect(() => {
+    const type = new URLSearchParams(window.location.search).get('type')
+    if (type) setTypeFilter(type)
+  }, [])
   const [savingType, setSavingType] = useState('')
   const [typeNote, setTypeNote] = useState<{ ok: boolean; text: string } | null>(null)
   const [permissions, setPermissions] = useState<string[]>([])

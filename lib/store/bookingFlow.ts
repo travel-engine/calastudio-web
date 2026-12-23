@@ -34,7 +34,11 @@ export interface PassTemplateOption {
   id: string
   name: string
   description: string | null
+  // What this member pays; the rest describe the discount, if any (PriceTag).
   price: number
+  normal_price?: number | null
+  discount_name?: string | null
+  percent_off?: number | null
   currency: string
   pass_type: 'credit' | 'unlimited'
   credit_count: number | null

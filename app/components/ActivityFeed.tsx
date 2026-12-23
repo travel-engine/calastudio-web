@@ -81,7 +81,7 @@ const sessionIdOf = (e: ActivityEntry) =>
 // Events whose `details` diff is worth opening: edits to a thing's fields. Booking rows carry
 // payment bookkeeping there instead, which the sentence already covers.
 const DIFF_KINDS = new Set(['class_edited', 'class_rescheduled'])
-const DIFF_NAMESPACES = new Set(['member', 'pass', 'pass_template', 'session', 'settings', 'billing', 'teacher_page', 'membership_template', 'membership'])
+const DIFF_NAMESPACES = new Set(['member', 'pass', 'pass_template', 'member_discount', 'session', 'settings', 'billing', 'teacher_page', 'membership_template', 'membership'])
 function showsDiff(e: ActivityEntry) {
   if (!e.details || Object.keys(e.details).length === 0) return false
   if (e.kind) return DIFF_KINDS.has(e.kind)
@@ -199,6 +199,9 @@ function eventSentence(e: ActivityEntry, currency: string, links: boolean): Reac
     case 'pass_template.created': return <>{actor} created the pass {label}</>
     case 'pass_template.updated': return <>{actor} edited the pass {label}</>
     case 'pass_template.deleted': return <>{actor} deleted the pass {label}</>
+    case 'member_discount.created': return <>{actor} created the discount {label}</>
+    case 'member_discount.updated': return <>{actor} edited the discount {label}</>
+    case 'member_discount.deleted': return <>{actor} deleted the discount {label}</>
     // Membership plans: the label is the plan's name.
     case 'membership_template.created': return <>{actor} created the membership {label}</>
     case 'membership_template.updated': return <>{actor} edited the membership {label}</>

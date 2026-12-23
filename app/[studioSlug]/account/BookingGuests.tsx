@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import StripePaymentForm from '../StripePaymentForm'
+import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
 
 // Guests on one of my upcoming bookings (My bookings): add more, or remove one, without contacting
@@ -12,7 +13,7 @@ import { formatMoney } from '@/lib/money'
 
 export interface GuestCancelOption { index: number; can_cancel: boolean; late: boolean; credits_returned: number }
 export interface GuestPassOption { member_pass_id: string; name: string; credits_remaining: number | null; credits_per_guest: number; max_guests: number }
-export interface GuestPassOffer { pass_template_id: string; name: string; price: number; currency: string; credits: number | null; credits_per_guest: number }
+export interface GuestPassOffer extends DiscountedPrice { pass_template_id: string; name: string; currency: string; credits: number | null; credits_per_guest: number }
 
 export interface GuestBooking {
   id: string
@@ -273,7 +274,7 @@ export default function BookingGuests<B extends GuestBooking>({ booking, memberN
                   <span style={{ fontSize: 15, color: 'var(--ink)' }}>
                     <strong style={{ fontWeight: 600 }}>{o.name}</strong>
                     <span style={{ display: 'block', ...meta }}>
-                      {formatMoney(o.price, o.currency)} · {o.credits == null ? 'unlimited classes' : plural(o.credits, 'class')}
+                      <PriceTag compact value={o} currency={o.currency} /> · {o.credits == null ? 'unlimited classes' : plural(o.credits, 'class')}
                       {o.credits_per_guest > 1 ? ` · a guest uses ${o.credits_per_guest} credits` : ''}
                     </span>
                   </span>

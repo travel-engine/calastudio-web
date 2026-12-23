@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import styles from '../../../photofirst.module.css'
 import StripePaymentForm from '../../../StripePaymentForm'
+import PriceTag from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
 import { studioPath } from '@/lib/seo'
 
@@ -17,6 +18,9 @@ interface PassPaymentInfo {
   pass_name: string
   member_first_name: string | null
   amount: number
+  normal_price?: number | null
+  discount_name?: string | null
+  percent_off?: number | null
   currency: string
 }
 
@@ -112,7 +116,7 @@ export default function PayPassClient({ studioSlug, studioName, passId, token, s
           <div style={{ marginBottom: 18 }}>
             <div style={{ fontSize: 13, color: 'var(--text-meta)', marginBottom: 4 }}>{name}</div>
             <h1 className={styles.drawerTitle} style={{ margin: 0 }}>{info.pass_name}</h1>
-            <div className={styles.drawerMeta}>{amount}</div>
+            <div className={styles.drawerMeta}><PriceTag value={{ ...info, price: info.amount }} currency={info.currency} /></div>
           </div>
 
           {phase === 'paid' && (

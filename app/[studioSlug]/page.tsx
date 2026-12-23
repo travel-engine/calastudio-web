@@ -8,6 +8,7 @@ import BookingDrawer from './BookingDrawer'
 import MemberScheduleLoader from './MemberScheduleLoader'
 import SessionRow from './SessionRow'
 import Gallery from './Gallery'
+import MemberPassPrice from './MemberPassPrice'
 import StudioFooter from './StudioFooter'
 import { getStudioContent, headlineRuns, type PageContentDto } from './studioContent'
 import { studioThemeForRequest } from '@/lib/resolveStudioTheme'
@@ -235,7 +236,7 @@ export default async function StudioHomePage({ params }: Props) {
                 {passes.map(t => (
                   <div key={t.id} className={styles.passCard}>
                     <div className={styles.passLabel}>{t.name}</div>
-                    <div className={styles.passPrice}>{formatMoney(t.price, t.currency || org.currency)}</div>
+                    <div className={styles.passPrice}><MemberPassPrice studioSlug={studioSlug} passId={t.id} price={t.price} currency={t.currency || org.currency} /></div>
                     <div className={styles.passNote}>{passNote(t)}</div>
                   </div>
                 ))}

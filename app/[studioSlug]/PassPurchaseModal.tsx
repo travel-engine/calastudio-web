@@ -5,6 +5,7 @@ import Link from 'next/link'
 import StripePaymentForm from './StripePaymentForm'
 import type { PassTemplate } from './PricingList'
 import styles from './photofirst.module.css'
+import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { studioPath } from '@/lib/seo'
 
 const money = (n: number, c: string) => {
@@ -35,12 +36,14 @@ export default function PassPurchaseModal({
   const [phase, setPhase] = useState<Phase>('loading')
   const [error, setError] = useState('')
   const passIdsBefore = useRef<Set<string>>(new Set())
-  const price = money(template.price, template.currency || currency)
+  // The price on the payment itself, once it's created; until then the one from the page.
+  const [charged, setCharged] = useState<DiscountedPrice>(template)
+  const price = money(charged.price, template.currency || currency)
 
   // Create the PaymentIntent once per open. React runs effects twice in development (and could
   // re-run them), and each run used to create its own PaymentIntent on the studio's Stripe account —
   // so the request is kept in a ref and every run waits on the same one.
-  const intentRef = useRef<Promise<{ ok: true; clientSecret: string } | { ok: false; error: string }> | null>(null)
+  const intentRef = useRef<Promise<{ ok: true; clientSecret: string; charged: DiscountedPrice } | { ok: false; error: string }> | null>(null)
   useEffect(() => {
     let active = true
     if (!intentRef.current) {
@@ -63,7 +66,7 @@ export default function PassPurchaseModal({
               ? "You're not a member of this studio yet. Join from your account, then come back to buy a pass."
               : data?.error ?? 'Could not start the purchase. Please try again.' }
           }
-          return { ok: true as const, clientSecret: data.client_secret as string }
+          return { ok: true as const, clientSecret: data.client_secret as string, charged: data.amount != null ? { ...data, price: data.amount } : template }
         } catch {
           return { ok: false as const, error: 'Could not reach the server. Please try again.' }
         }
@@ -71,11 +74,11 @@ export default function PassPurchaseModal({
     }
     intentRef.current.then(r => {
       if (!active) return
-      if (r.ok) { setClientSecret(r.clientSecret); setPhase('pay') }
+      if (r.ok) { setClientSecret(r.clientSecret); setCharged(r.charged); setPhase('pay') }
       else { setError(r.error); setPhase('error') }
     })
     return () => { active = false }
-  }, [apiUrl, orgId, token, template.id])
+  }, [apiUrl, orgId, token, template])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -109,7 +112,7 @@ export default function PassPurchaseModal({
         <div className={styles.drawerHead} style={{ marginBottom: '18px' }}>
           <div style={{ minWidth: 0 }}>
             <div id="pass-purchase-title" className={styles.drawerTitle}>{template.name}</div>
-            <div className={styles.drawerMeta}>{price}</div>
+            <div className={styles.drawerMeta}><PriceTag value={charged} currency={template.currency || currency} format={money} /></div>
           </div>
           <button onClick={onClose} aria-label="Close" className={styles.iconClose}>✕</button>
         </div>
