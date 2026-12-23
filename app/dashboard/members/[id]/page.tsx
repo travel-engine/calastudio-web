@@ -20,6 +20,7 @@ import ActivityFeed from '@/app/components/ActivityFeed'
 import ManagePassModal from '@/app/components/ManagePassModal'
 import { displayName } from '@/lib/names'
 import { formatClock, formatDayMonth, formatDaysAgo, formatRelativeShort, formatShortDate } from '@/lib/dates'
+import PriceTag from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
 import { memberTypeLabel, type MemberTypeReview } from '@/lib/memberTypes'
 import { memberActivity, memberActivityLabel } from '@/lib/members'
@@ -78,6 +79,10 @@ interface MemberPass {
   // Pay-later passes (API: the price agreed for this pass, why it differs from the list price, and
   // whether it's been paid). 'none' = comp or no payment recorded.
   price?: number | null
+  // The pass's normal price then, and the member discount used (null when none was).
+  normal_price?: number | null
+  discount_name?: string | null
+  percent_off?: number | null
   price_reason?: string | null
   payment_status?: 'paid' | 'unpaid' | 'none'
   payment_reminder_sent_at?: string | null
@@ -352,6 +357,9 @@ export default function MemberDetailPage() {
               {p.pass_template?.name ?? 'Pass'}
               {p.notes ? <span style={{ fontWeight: 400, color: color.muted }}> · {p.notes}</span> : null}
             </span>
+            {p.payment_status !== 'unpaid' && p.price != null && p.normal_price != null && p.price < p.normal_price && (
+              <span style={{ fontSize: 14, color: color.muted, ...tabularNums }}><PriceTag compact value={{ ...p, price: p.price }} currency={currency} /></span>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {isCredit && (
                 <div aria-hidden style={{ width: 160, height: 6, borderRadius: 3, background: color.track, overflow: 'hidden' }}>
@@ -382,7 +390,7 @@ export default function MemberDetailPage() {
         </div>
         {p.payment_status === 'unpaid' && (
           <UnpaidPassActions api={authedFetch} passId={p.id} passName={p.pass_template?.name ?? 'Pass'}
-            amount={p.price ?? 0} currency={currency} reason={p.price_reason ?? null}
+            value={{ ...p, price: p.price ?? 0 }} currency={currency} reason={p.price_reason ?? null}
             reminderSentAt={p.payment_reminder_sent_at ?? null} timeZone={timeZone}
             canMarkPaid={can(permissions, 'pass.mark_paid')}
             canRemind={can(permissions, 'pass.send_payment_reminder')}

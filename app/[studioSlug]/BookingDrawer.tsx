@@ -8,6 +8,7 @@ import { useBookingFlow, type BookingOptions, type PassTemplateOption } from '@/
 import { dateOfBirthFromMetadata, dateOfBirthLimits } from '@/lib/memberTypes'
 import { displayName, isNameRequiredError, namesFromMetadata } from '@/lib/names'
 import StripePaymentForm from './StripePaymentForm'
+import PriceTag from '@/app/components/PriceTag'
 import MembershipPurchaseModal from './MembershipPurchaseModal'
 import { priceLabel, type MembershipOffer } from '@/lib/memberships'
 import { formatDate, formatDateTimeWithWeekday, formatTime } from '@/lib/dates'
@@ -690,7 +691,7 @@ export default function BookingDrawer() {
             <div className={styles.optionTitle}>{pt.name}</div>
             {detail && <span className={styles.optionNote}>{detail}</span>}
             {pt.description && <span className={styles.optionNote}>{pt.description}</span>}
-            <span className={styles.optionNote}>{formatMoney(pt.price, pt.currency)}</span>
+            <span className={styles.optionNote}><PriceTag compact value={pt} currency={pt.currency} /></span>
           </div>
           {purchaseSecret?.templateId !== pt.id && (
             <button onClick={() => startPassPurchase(pt.id)} disabled={purchaseBusyId === pt.id} className={styles.smallBtn} style={{ flexShrink: 0 }}>

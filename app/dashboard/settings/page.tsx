@@ -92,6 +92,8 @@ type FormState = {
   guestsEnabled: boolean; guestMaxPerBooking: string; guestCreditsCost: string
   // Child = under this age, senior = this age and over; used with a member's date of birth.
   childUnder: string; seniorFrom: string
+  // How discounted prices are rounded.
+  roundingStep: string; roundingMode: string
   // Days before a pass expires to email the member, up to 3 boxes ('' = unused). null = the API
   // doesn't have the setting yet, so it's left out of the PATCH rather than switched off.
   passExpiryDays: string[] | null
@@ -117,6 +119,7 @@ const EMPTY_FORM: FormState = {
   lateCancelCreditsForfeited: true, liabilityWaiverRequired: true,
   guestsEnabled: false, guestMaxPerBooking: '1', guestCreditsCost: '1',
   childUnder: '16', seniorFrom: '65',
+  roundingStep: '0.01', roundingMode: 'nearest',
   passExpiryDays: null,
   notifyMemberRegistered: true, notifyPassPurchased: true, notifyBookingCreated: true, notifyBookingCancelled: true,
   memberPushEnabled: null, lockInPromptsEnabled: null, pushReminderMinutes: '120',
@@ -129,6 +132,7 @@ const SECTION_KEYS = {
   policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited'],
   guests: ['guestsEnabled', 'guestMaxPerBooking', 'guestCreditsCost'],
   memberTypes: ['childUnder', 'seniorFrom'],
+  rounding: ['roundingStep', 'roundingMode'],
   reminders: ['passExpiryDays'],
   push: ['memberPushEnabled', 'lockInPromptsEnabled', 'pushReminderMinutes'],
   notifications: ['notifyMemberRegistered', 'notifyPassPurchased', 'notifyBookingCreated', 'notifyBookingCancelled'],
@@ -194,6 +198,8 @@ function orgBody(f: FormState) {
     guest_credits_cost: Math.max(0, parseInt(f.guestCreditsCost, 10) || 0),
     age_threshold_child: parseInt(f.childUnder, 10) || null,
     age_threshold_senior: parseInt(f.seniorFrom, 10) || null,
+    discount_rounding_step: Number(f.roundingStep),
+    discount_rounding_mode: f.roundingMode,
     notify_studio_on_member_registered: f.notifyMemberRegistered,
     notify_studio_on_pass_purchased: f.notifyPassPurchased,
     notify_studio_on_booking_created: f.notifyBookingCreated,
@@ -216,6 +222,7 @@ const STUDIO_SECTIONS: { id: string; label: string }[] = [
   { id: 'policy', label: 'Booking policy' },
   { id: 'guests', label: 'Guests' },
   { id: 'memberTypes', label: 'Member types' },
+  { id: 'rounding', label: 'Discount rounding' },
   { id: 'reminders', label: 'Pass reminders' },
   { id: 'push', label: 'Member notifications' },
   { id: 'notifications', label: 'Emails to you' },
@@ -430,6 +437,8 @@ function SettingsPageContent() {
         guestCreditsCost: String(org.guest_credits_cost ?? 1),
         childUnder: String(org.age_threshold_child ?? 16),
         seniorFrom: String(org.age_threshold_senior ?? 65),
+        roundingStep: String(org.discount_rounding_step ?? 0.01),
+        roundingMode: org.discount_rounding_mode ?? 'nearest',
         passExpiryDays: Array.isArray(org.pass_expiry_reminder_days)
           ? [0, 1, 2].map(i => (org.pass_expiry_reminder_days[i] != null ? String(org.pass_expiry_reminder_days[i]) : ''))
           : null,
@@ -685,6 +694,11 @@ function SettingsPageContent() {
       setSavingWaiver(false)
     }
   }
+
+  // Links to one section (/dashboard/settings#rounding): the sections only exist once loaded.
+  useEffect(() => {
+    if (!loading && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+  }, [loading])
 
   if (loading) {
     return (
@@ -1037,6 +1051,25 @@ function SettingsPageContent() {
                       </Field>
                     </div>
                   ), 'memberTypes')}
+
+                  {sectionCard('rounding', 'Discount rounding', 'Tidies up the prices your member discounts work out. Normal prices, and discounts with a set price, are never rounded.', (
+                    <div className={styles.formGrid} style={grid2}>
+                      <Field label="Round to" htmlFor="f-round-step">
+                        <select id="f-round-step" value={form.roundingStep} onChange={e => update('roundingStep', e.target.value)} style={controlStyle}>
+                          {[['0.01', 'No rounding'], ['0.05', '5 cents'], ['0.1', '10 cents'], ['0.5', '50 cents'], ['1', '1 dollar'], ['5', '5 dollars']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </Field>
+                      {form.roundingStep !== '0.01' && (
+                        <Field label="Which way" htmlFor="f-round-mode">
+                          <select id="f-round-mode" value={form.roundingMode} onChange={e => update('roundingMode', e.target.value)} style={controlStyle}>
+                            <option value="nearest">To the nearest</option>
+                            <option value="down">Always down (cheaper for the member)</option>
+                            <option value="up">Always up</option>
+                          </select>
+                        </Field>
+                      )}
+                    </div>
+                  ), 'rounding')}
 
                   {form.passExpiryDays && sectionCard('reminders', 'Pass expiry reminders', 'Emails members whose passes are about to expire with classes still on them, so they can use them up. Single-class passes are left out.', (
                     <>

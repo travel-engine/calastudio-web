@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
+import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
 import { formatShortDate } from '@/lib/dates'
 import { color, radius } from '@/lib/ui/tokens'
@@ -20,11 +21,11 @@ const MARK_PAID_METHODS = [
   { value: 'gift', label: 'Gift card' },
 ]
 
-export default function UnpaidPassActions({ api, passId, passName, amount, currency, reason, reminderSentAt, timeZone, canMarkPaid, canRemind, onChanged }: {
+export default function UnpaidPassActions({ api, passId, passName, value, currency, reason, reminderSentAt, timeZone, canMarkPaid, canRemind, onChanged }: {
   api: (path: string, init?: RequestInit) => Promise<Response>
   passId: string
   passName: string
-  amount: number
+  value: DiscountedPrice
   currency: string
   reason: string | null
   reminderSentAt: string | null
@@ -40,7 +41,7 @@ export default function UnpaidPassActions({ api, passId, passName, amount, curre
   const [payUrl, setPayUrl] = useState('')
   const [sentAt, setSentAt] = useState(reminderSentAt)
   const [copied, setCopied] = useState(false)
-  const price = formatMoney(amount, currency)
+  const price = formatMoney(value.price, currency)
 
   const errorFor = (code: string | undefined, fallback: string) =>
     code === 'already_paid' ? 'This pass has already been paid.'
@@ -95,6 +96,7 @@ export default function UnpaidPassActions({ api, passId, passName, amount, curre
     <div style={{ margin: '0 20px 14px', padding: '12px 14px', background: color.warnBg, borderRadius: radius.control, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }}>
         <Chip tone="warn">Unpaid · {price}</Chip>
+        {value.normal_price != null && value.normal_price > value.price && <span style={{ fontSize: 14, color: color.muted }}><PriceTag compact value={value} currency={currency} /></span>}
         {reason && <span style={{ fontSize: 14, color: color.ink2 }}>{reason}</span>}
         {sentAt && <span style={{ fontSize: 13, color: color.muted }}>Reminder sent {formatShortDate(sentAt, timeZone)}</span>}
       </div>

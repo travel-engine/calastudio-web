@@ -98,6 +98,9 @@ interface Pass {
   pass_template: { name: string; price: number; currency: string } | null
   // Added by the studio as pay-later: bookable now, payable by card from here.
   price?: number | null
+  normal_price?: number | null
+  discount_name?: string | null
+  percent_off?: number | null
   payment_status?: 'paid' | 'unpaid' | 'none'
 }
 
@@ -1390,7 +1393,7 @@ function MemberAccountContent() {
 
                       {p.payment_status === 'unpaid' && (
                         <UnpaidPassPay api={authedFetch} studioSlug={studioSlug} passId={p.id}
-                          amount={p.price ?? p.pass_template?.price ?? 0} currency={p.pass_template?.currency ?? 'AUD'}
+                          value={{ ...p, price: p.price ?? p.pass_template?.price ?? 0 }} currency={p.pass_template?.currency ?? 'AUD'}
                           onPaid={async () => {
                             const r = await authedFetch('/members/me/passes').catch(() => null)
                             if (!r?.ok) return false

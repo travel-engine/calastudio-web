@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import styles from '../photofirst.module.css'
 import StripePaymentForm from '../StripePaymentForm'
+import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
 
 // "Unpaid · A$40.00 · Pay now" on a pass the studio added as pay-later (My passes). The member can
@@ -10,11 +11,11 @@ import { formatMoney } from '@/lib/money'
 // POST /members/me/member-passes/{id}/payment-intent → PaymentElement; the webhook marks it paid,
 // so afterwards we reload the passes until it shows paid.
 
-export default function UnpaidPassPay({ api, studioSlug, passId, amount, currency, onPaid }: {
+export default function UnpaidPassPay({ api, studioSlug, passId, value, currency, onPaid }: {
   api: (path: string, init?: RequestInit) => Promise<Response>
   studioSlug: string
   passId: string
-  amount: number
+  value: DiscountedPrice
   currency: string
   onPaid: () => Promise<boolean>
 }) {
@@ -22,7 +23,7 @@ export default function UnpaidPassPay({ api, studioSlug, passId, amount, currenc
   const [clientSecret, setClientSecret] = useState('')
   const [account, setAccount] = useState('')
   const [error, setError] = useState('')
-  const price = formatMoney(amount, currency)
+  const price = formatMoney(value.price, currency)
 
   const start = async () => {
     setPhase('starting')
@@ -64,7 +65,7 @@ export default function UnpaidPassPay({ api, studioSlug, passId, amount, currenc
     <div style={{ borderTop: '1px solid var(--line)', padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, color: 'var(--ink)' }}>
-          <strong>Unpaid</strong> · {price}
+          <strong>Unpaid</strong> · <PriceTag compact value={value} currency={currency} />
           <span style={{ display: 'block', fontSize: 13, color: 'var(--text-meta)' }}>You can already book with this pass.</span>
         </span>
         {(phase === 'idle' || phase === 'starting') && (
