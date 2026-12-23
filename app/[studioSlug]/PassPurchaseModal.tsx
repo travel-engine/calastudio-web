@@ -112,7 +112,7 @@ export default function PassPurchaseModal({
         <div className={styles.drawerHead} style={{ marginBottom: '18px' }}>
           <div style={{ minWidth: 0 }}>
             <div id="pass-purchase-title" className={styles.drawerTitle}>{template.name}</div>
-            <div className={styles.drawerMeta}><PriceTag value={charged} currency={template.currency || currency} format={money} /></div>
+            <div style={{ marginTop: 6, fontSize: 26, fontWeight: 700, lineHeight: 1.25, color: 'var(--ink)' }}><PriceTag value={charged} currency={template.currency || currency} format={money} /></div>
           </div>
           <button onClick={onClose} aria-label="Close" className={styles.iconClose}>✕</button>
         </div>
