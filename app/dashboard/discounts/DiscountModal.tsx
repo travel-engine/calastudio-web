@@ -27,6 +27,7 @@ export default function DiscountModal({ discount, passes, currency, api, onClose
   const [amount, setAmount] = useState(discount ? String(discount.amount) : '')
   // Passes no longer on sale are dropped when an old discount is edited.
   const [chosen, setChosen] = useState<string[] | null>(discount?.pass_template_ids?.filter(id => passes.some(p => p.id === id)) ?? null)
+  const [advertise, setAdvertise] = useState(discount?.show_on_pricing_page ?? true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -37,7 +38,7 @@ export default function DiscountModal({ discount, passes, currency, api, onClose
     try {
       const res = await api(discount ? `/discounts/${discount.id}` : '/discounts', {
         method: discount ? 'PUT' : 'POST',
-        body: JSON.stringify({ name, member_type: who, result_type: result, amount: Number(amount), pass_template_ids: chosen, is_active: discount?.is_active ?? true }),
+        body: JSON.stringify({ name, member_type: who, result_type: result, amount: Number(amount), pass_template_ids: chosen, is_active: discount?.is_active ?? true, show_on_pricing_page: advertise }),
       })
       if (res.ok) { onSaved(); return }
       setError((await res.json().catch(() => null))?.error ?? "Couldn't save the discount. Please try again.")
@@ -79,6 +80,10 @@ export default function DiscountModal({ discount, passes, currency, api, onClose
             </div>
           )}
         </fieldset>
+        <div>
+          <CheckRow checked={advertise} onChange={setAdvertise}>Show on pricing page</CheckRow>
+          <p style={{ margin: 0, fontSize: 14, color: color.muted }}>Tells visitors the discount exists. Members who qualify get it either way.</p>
+        </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save discount'}</Button>

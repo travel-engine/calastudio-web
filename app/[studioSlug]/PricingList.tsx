@@ -10,6 +10,7 @@ import { capLabel, coverageLabel, membershipTerms, priceLabel, type MembershipTe
 import styles from './photofirst.module.css'
 import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { studioPath } from '@/lib/seo'
+import { discountResult, type MemberDiscount } from '@/lib/discounts'
 
 export interface PassTemplate {
   id: string
@@ -31,6 +32,13 @@ export interface PassTemplate {
 
 // What the signed-in member pays (with any discount) and whether they may buy it.
 type MemberOffer = DiscountedPrice & { eligible: boolean | null; ineligible_reason: 'limit_reached' | 'not_new_member' | null }
+
+// Discounts to mention to someone whose prices can't include one yet; the API sends none to a member
+// who already sees their own prices.
+interface DiscountHint {
+  prompt: 'sign_in' | 'set_type' | null
+  discounts: (Pick<MemberDiscount, 'name' | 'result_type' | 'amount'> & { all_passes: boolean })[]
+}
 
 const INELIGIBLE: Record<string, string> = {
   limit_reached: 'You’ve already used this offer',
@@ -105,6 +113,8 @@ export default function PricingList({
   // itself is cached for everyone at the normal prices).
   const [mine, setMine] = useState<Record<string, MemberOffer>>({})
 
+  const [hint, setHint] = useState<DiscountHint | null>(null)
+
   useEffect(() => {
     const supabase = createClient()
     supabase.auth.getSession().then(({ data: { session } }) => setToken(session?.access_token ?? null))
@@ -124,6 +134,16 @@ export default function PricingList({
       .catch(() => {})
     return () => { cancelled = true }
   }, [token, studioSlug, justBought])
+
+  useEffect(() => {
+    if (token === undefined || templates.length === 0) return
+    let cancelled = false
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/public/${studioSlug}/discounts`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+      .then(r => (r.ok ? r.json() : null))
+      .then((h: DiscountHint | null) => { if (!cancelled) setHint(h) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token, studioSlug, templates.length])
 
   if (templates.length === 0 && memberships.length === 0) {
     return <div className={styles.emptyState}>This studio doesn&apos;t have any passes for sale right now.</div>
@@ -180,6 +200,16 @@ export default function PricingList({
       )}
 
       {both && <h2 className={styles.passesH2}>Class passes</h2>}
+      {hint?.prompt && hint.discounts.length > 0 && (
+        <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.55, color: 'var(--text-body)' }}>
+          <strong style={{ color: 'var(--ink)' }}>
+            {hint.discounts.map(d => `${d.name}: ${discountResult(d, currency, money)}${d.all_passes ? '' : d.result_type === 'fixed_price' ? ' for selected passes' : ' selected passes'}`).join(' · ')}.
+          </strong>{' '}
+          {hint.prompt === 'sign_in'
+            ? <><Link href={studioPath(studioSlug, '/account')} style={{ textDecoration: 'underline' }}>Sign in</Link> to see your price.</>
+            : <>To see if you qualify, add your date of birth in <Link href={studioPath(studioSlug, '/account')} style={{ textDecoration: 'underline' }}>your account</Link> or ask the studio.</>}
+        </p>
+      )}
       {templates.length > 0 && <div className={styles.passGridFull}>
         {templates.map(t => {
           const expiry = expiryText(t)

@@ -127,7 +127,7 @@ export default function DiscountsPage() {
                             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{d.name}</h2>
                             <Chip tone="primary">{discountResult(d, currency)}</Chip>
                           </div>
-                          <div style={{ fontSize: 14, color: color.muted, marginTop: 3 }}>{discountWho(d)} · {passNames(d)}</div>
+                          <div style={{ fontSize: 14, color: color.muted, marginTop: 3 }}>{discountWho(d)} · {passNames(d)}{d.show_on_pricing_page === false && ' · Not shown on pricing page'}</div>
                           {d.never_used_because_of && (
                             <div style={{ fontSize: 14, color: color.warnInk, marginTop: 3 }}>
                               Never used: &ldquo;{d.never_used_because_of}&rdquo; is higher up and covers the same members and passes.
