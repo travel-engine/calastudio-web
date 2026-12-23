@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { createClient } from '@/lib/supabase'
 import { PASSWORD_HINT, authErrorMessage, passwordProblem } from '@/lib/passwordPolicy'
 import { useBookingFlow, type BookingOptions, type PassTemplateOption } from '@/lib/store/bookingFlow'
+import { dateOfBirthFromMetadata, dateOfBirthLimits } from '@/lib/memberTypes'
 import { displayName, isNameRequiredError, namesFromMetadata } from '@/lib/names'
 import StripePaymentForm from './StripePaymentForm'
 import MembershipPurchaseModal from './MembershipPurchaseModal'
@@ -132,6 +133,7 @@ export default function BookingDrawer() {
   const [password, setPassword] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
   // Signed in, but a new account still needs a first and last name: the token to retry with.
   const [nameToken, setNameToken] = useState<string | null>(null)
   const [authBusy, setAuthBusy] = useState(false)
@@ -235,12 +237,12 @@ export default function BookingDrawer() {
   }
 
   // `nameHint`: the name Google / Apple gave, for a member who signed in that way (no name typed).
-  const resolveAuth = async (token: string, nameHint: { first_name: string; last_name: string } = { first_name: '', last_name: '' }) => {
+  const resolveAuth = async (token: string, nameHint: { first_name: string; last_name: string; date_of_birth?: string } = { first_name: '', last_name: '' }) => {
     if (!occurrence || !studioSlug) return
     const registerRes = await fetch(`${apiUrl}/api/public/${studioSlug}/members/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ first_name: firstName.trim() || nameHint.first_name, last_name: lastName.trim() || nameHint.last_name, phone: null, accept_terms: agreeTerms, accept_waiver: agreeWaiver })
+      body: JSON.stringify({ first_name: firstName.trim() || nameHint.first_name, last_name: lastName.trim() || nameHint.last_name, phone: null, date_of_birth: dateOfBirth || nameHint.date_of_birth || null, accept_terms: agreeTerms, accept_waiver: agreeWaiver })
     })
     if (registerRes.status === 401) { await handleDeadSession(); return }
     if (!registerRes.ok) {
@@ -358,7 +360,7 @@ export default function BookingDrawer() {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (cancelled) return
       if (session) {
-        await resolveAuth(session.access_token, namesFromMetadata(session.user.user_metadata))
+        await resolveAuth(session.access_token, { ...namesFromMetadata(session.user.user_metadata), date_of_birth: dateOfBirthFromMetadata(session.user.user_metadata) })
       }
       if (!cancelled) setCheckingAuth(false)
     })
@@ -428,7 +430,7 @@ export default function BookingDrawer() {
     const { data, error } = await supabase.auth.signUp({
       email, password,
       options: {
-        data: { full_name: `${firstName.trim()} ${lastName.trim()}`, first_name: firstName.trim(), last_name: lastName.trim(), phone: null, ...(studioSlug ? { signup_studio: studioSlug } : {}) },
+        data: { full_name: `${firstName.trim()} ${lastName.trim()}`, first_name: firstName.trim(), last_name: lastName.trim(), phone: null, date_of_birth: dateOfBirth || null, ...(studioSlug ? { signup_studio: studioSlug } : {}) },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=${accountHref}`,
       },
     })
@@ -866,6 +868,13 @@ export default function BookingDrawer() {
                   <label htmlFor="bk-email" className={styles.fieldLabel}>Email</label>
                   <input id="bk-email" type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} className={styles.input} />
                 </div>
+                {authMode === 'signup' && (
+                  <div>
+                    <label htmlFor="bk-dob" className={styles.fieldLabel}>Date of birth (optional)</label>
+                    <input id="bk-dob" type="date" autoComplete="bday" {...dateOfBirthLimits()} aria-describedby="bk-dob-hint" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} className={styles.input} />
+                    <p id="bk-dob-hint" className={styles.drawerText} style={{ margin: '6px 0 0', fontSize: '14px' }}>Some studios have child and senior prices. You can&apos;t change this later.</p>
+                  </div>
+                )}
                 <div>
                   <label htmlFor="bk-password" className={styles.fieldLabel}>Password</label>
                   <PasswordInput id="bk-password" value={password} onChange={e => setPassword(e.target.value)} className={styles.inputRect}
