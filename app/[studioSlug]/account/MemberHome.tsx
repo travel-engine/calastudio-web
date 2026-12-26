@@ -15,6 +15,7 @@ import { studioPath } from '@/lib/seo'
 import { formatMoney as money } from '@/lib/money'
 import BookAClass from './BookAClass'
 import LockInCard from './LockInCard'
+import SantaHat, { isChristmasSeason } from './SantaHat'
 
 // ── Types (GET /api/organisations/{orgId}/members/me/home) ──────────────────────────────────
 interface AttentionItem {
@@ -271,7 +272,7 @@ export default function MemberHome({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '12px' }}>
         <div style={{ minWidth: 0 }}>
           <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 700, color: 'var(--ink)' }}>
-            {hello ?? 'Hi'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
+            {hello && isChristmasSeason(tz) ? <SantaHat>{hello}</SantaHat> : hello ?? 'Hi'}{home.greeting_name ? `, ${home.greeting_name}` : ''}
           </h1>
           {(home.stats.member_since || home.stats.last_attended_at) && (
             <div style={{ marginTop: '3px', fontSize: '13px', color: 'var(--text-meta)', display: 'flex', flexWrap: 'wrap', columnGap: '10px' }}>
