@@ -116,7 +116,7 @@ export default function PayPassClient({ studioSlug, studioName, passId, token, s
           <div style={{ marginBottom: 18 }}>
             <div style={{ fontSize: 13, color: 'var(--text-meta)', marginBottom: 4 }}>{name}</div>
             <h1 className={styles.drawerTitle} style={{ margin: 0 }}>{info.pass_name}</h1>
-            <div className={styles.drawerMeta}><PriceTag value={{ ...info, price: info.amount }} currency={info.currency} /></div>
+            <div style={{ marginTop: 6, fontSize: 26, fontWeight: 700, lineHeight: 1.25, color: 'var(--ink)' }}><PriceTag value={{ ...info, price: info.amount }} currency={info.currency} /></div>
           </div>
 
           {phase === 'paid' && (
