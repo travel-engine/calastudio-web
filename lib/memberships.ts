@@ -141,6 +141,21 @@ export interface MyMembership {
   cancel_notice_periods?: number
 }
 
+/** GET …/members/me/memberships/{id}/history, newest first. */
+export interface MembershipHistoryEntry {
+  kind: 'started' | 'purchase' | 'renewal' | 'hold_fee' | 'notice' | 'payment' | 'hold' | 'booking' | 'cancelled' | 'ended'
+  at: string
+  start_date: string | null
+  end_date: string | null
+  status: string | null
+  amount: number | null
+  refunded_amount: number | null
+  currency: string | null
+  session_name: string | null
+  session_starts_at: string | null
+  guest_count: number | null
+}
+
 /** A hold: whole periods from the day after the paid-up period (API PR #79). */
 export interface MembershipHold {
   id: string

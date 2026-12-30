@@ -6,8 +6,9 @@ import { useParams } from 'next/navigation'
 import { studioPath } from '@/lib/seo'
 import {
   HOLD_NOT_ALLOWED, MEMBERSHIP_STATUS, dateOnlyLabel, periodUnit,
-  type CancelPreview, type HoldOptions, type MyMembership,
+  type CancelPreview, type HoldOptions, type MembershipHistoryEntry, type MyMembership,
 } from '@/lib/memberships'
+import { formatWhen } from '@/lib/dates'
 import StripePaymentForm from '../StripePaymentForm'
 
 const money = (n: number, c: string) => {
@@ -53,14 +54,16 @@ type Api = (path: string, init?: RequestInit) => Promise<Response>
 
 // My memberships (API PRs #73, #79, #80): the member's memberships, newest first, with hold,
 // cancel (showing any notice charge first) and undo. Everything shown comes from the API as-is.
-export default function MyMemberships({ apiBase, token, onLoaded }: {
+export default function MyMemberships({ apiBase, token, timezone, onLoaded }: {
   apiBase: string // …/api/organisations/{orgId}
   token: string
+  timezone?: string | null
   onLoaded?: (count: number) => void
 }) {
   const studioSlug = useParams().studioSlug as string
   const [items, setItems] = useState<MyMembership[] | null>(null)
   const [openPanel, setOpenPanel] = useState<{ id: string; kind: 'cancel' | 'hold' } | null>(null)
+  const [historyId, setHistoryId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
 
@@ -155,6 +158,10 @@ export default function MyMemberships({ apiBase, token, onLoaded }: {
                 )}
                 {m.status === 'cancelled' && m.cancelled_at && <div style={meta}>Cancelled {dateOnlyLabel(m.cancelled_at)}</div>}
                 {m.status === 'expired' && m.current_period_end && <div style={meta}>Ended {dateOnlyLabel(m.current_period_end)}</div>}
+                <button type="button" onClick={() => setHistoryId(historyId === m.id ? null : m.id)} aria-expanded={historyId === m.id}
+                  style={{ ...linkBtn, marginTop: '10px' }}>
+                  {historyId === m.id ? 'Hide history' : 'Show history'}
+                </button>
               </div>
               <Badge m={m} />
             </div>
@@ -199,9 +206,91 @@ export default function MyMemberships({ apiBase, token, onLoaded }: {
                 )}
               </div>
             )}
+
+            {/* Keyed on what can change here, so a cancel, undo or hold reloads the open list. */}
+            {historyId === m.id && <History key={`${m.status}|${m.cancel_at}|${m.hold?.end_date}`} m={m} api={api} timezone={timezone} />}
           </div>
         )
       })}
+    </div>
+  )
+}
+
+const HISTORY_PAGE = 20
+const HISTORY_LABEL: Record<MembershipHistoryEntry['kind'], string> = {
+  started: 'Membership started', purchase: 'Membership purchase', renewal: 'Membership renewal', hold_fee: 'Hold fee',
+  notice: 'Cancellation notice', payment: 'Membership payment', hold: 'On hold', booking: 'Class booked',
+  cancelled: 'Membership cancelled', ended: 'Membership ended',
+}
+const HISTORY_STATUS: Record<string, string> = {
+  paid: 'Paid', failed: "Didn't go through", refunded: 'Refunded',
+  booked: 'Booked', attended: 'Attended', cancelled: 'Cancelled', late_cancel: 'Late cancel', no_show: 'No-show',
+  scheduled: 'Planned', active: 'On now', completed: 'Finished',
+}
+
+function historyDetail(e: MembershipHistoryEntry, timezone?: string | null): string | null {
+  switch (e.kind) {
+    case 'booking':
+      return [e.session_name, e.session_starts_at && formatWhen(e.session_starts_at, timezone),
+        e.guest_count ? `${e.guest_count} guest${e.guest_count === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')
+    case 'started': return e.start_date && `First day ${dateOnlyLabel(e.start_date)}`
+    case 'cancelled': return e.end_date && `Last day ${dateOnlyLabel(e.end_date)}`
+    case 'ended': return e.end_date && `Last day ${dateOnlyLabel(e.end_date)}`
+    default:
+      return e.start_date && (e.end_date ? `${dateOnlyLabel(e.start_date)} to ${dateOnlyLabel(e.end_date)}` : `From ${dateOnlyLabel(e.start_date)}`)
+  }
+}
+
+function History({ m, api, timezone }: { m: MyMembership; api: Api; timezone?: string | null }) {
+  const [entries, setEntries] = useState<MembershipHistoryEntry[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [shown, setShown] = useState(HISTORY_PAGE)
+
+  useEffect(() => {
+    let active = true
+    api(`/${m.id}/history`)
+      .then(async res => {
+        const data = res.ok ? await res.json() : null
+        if (!active) return
+        if (data) setEntries(data)
+        else setFailed(true)
+      })
+      .catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [api, m.id])
+
+  const small: React.CSSProperties = { fontSize: '14px', color: 'var(--text-label)' }
+  return (
+    <div style={{ margin: '14px -20px -18px', borderTop: '1px solid var(--line)' }}>
+      {!entries ? (
+        <div role={failed ? 'alert' : undefined} style={{ ...small, padding: '16px 20px', textAlign: 'center' }}>
+          {failed ? "Couldn't load the history. Please try again later." : 'Loading…'}
+        </div>
+      ) : entries.slice(0, shown).map((e, i) => {
+        const detail = historyDetail(e, timezone)
+        return (
+          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '12px 20px', borderTop: i ? '1px solid var(--line)' : 'none' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '15px', fontWeight: 500 }}>{HISTORY_LABEL[e.kind] ?? 'Update'}</div>
+              {detail && <div style={{ fontSize: '14px', color: 'var(--text-meta)', marginTop: '2px' }}>{detail}</div>}
+              {e.kind !== 'ended' && <div style={small}>{formatWhen(e.at, timezone)}</div>}
+            </div>
+            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              {e.amount != null && <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--ink)' }}>{money(e.amount, e.currency ?? m.currency)}</div>}
+              {e.status && (
+                <div style={{ fontSize: '13px', color: e.status === 'failed' ? 'var(--danger)' : 'var(--text-label)' }}>
+                  {e.status === 'partially_refunded' ? `${money(e.refunded_amount ?? 0, e.currency ?? m.currency)} refunded` : HISTORY_STATUS[e.status] ?? ''}
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })}
+      {entries && entries.length > shown && (
+        <div style={{ padding: '14px 20px', borderTop: '1px solid var(--line)' }}>
+          <button type="button" onClick={() => setShown(n => n + HISTORY_PAGE)} style={linkBtn}>Show more</button>
+        </div>
+      )}
     </div>
   )
 }

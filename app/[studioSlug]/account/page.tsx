@@ -1345,7 +1345,7 @@ function MemberAccountContent() {
               }
               return (
               <>
-              {accessToken && <MyMemberships apiBase={`${apiUrl}/api/organisations/${orgId}`} token={accessToken} onLoaded={setMembershipCount} />}
+              {accessToken && <MyMemberships apiBase={`${apiUrl}/api/organisations/${orgId}`} token={accessToken} timezone={org?.timezone} onLoaded={setMembershipCount} />}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {membershipCount > 0 && <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: 'var(--ink)' }}>Passes</h2>}
                 {passes.length === 0 ? (
