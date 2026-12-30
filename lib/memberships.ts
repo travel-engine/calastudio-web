@@ -143,7 +143,7 @@ export interface MyMembership {
 
 /** GET …/members/me/memberships/{id}/history, newest first. */
 export interface MembershipHistoryEntry {
-  kind: 'started' | 'purchase' | 'renewal' | 'hold_fee' | 'notice' | 'payment' | 'hold' | 'booking' | 'cancelled' | 'ended'
+  kind: 'started' | 'purchase' | 'renewal' | 'hold_fee' | 'notice' | 'payment' | 'hold' | 'booking' | 'cancelled' | 'cancel_undone' | 'ended'
   at: string
   start_date: string | null
   end_date: string | null

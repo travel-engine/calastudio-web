@@ -230,7 +230,7 @@ const HISTORY_PAGE = 20
 const HISTORY_LABEL: Record<MembershipHistoryEntry['kind'], string> = {
   started: 'Membership started', purchase: 'Membership purchase', renewal: 'Membership renewal', hold_fee: 'Hold fee',
   notice: 'Cancellation notice', payment: 'Membership payment', hold: 'On hold', booking: 'Class booked',
-  cancelled: 'Membership cancelled', ended: 'Membership ended',
+  cancelled: 'Membership cancelled', cancel_undone: 'Cancellation undone', ended: 'Membership ended',
 }
 const HISTORY_STATUS: Record<string, string> = {
   paid: 'Paid', failed: "Didn't go through", refunded: 'Refunded',
