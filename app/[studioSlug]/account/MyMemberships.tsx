@@ -9,6 +9,7 @@ import {
   type CancelPreview, type HoldOptions, type MembershipHistoryEntry, type MyMembership,
 } from '@/lib/memberships'
 import { formatWhen } from '@/lib/dates'
+import { waitForPayment } from '@/lib/confirmPayment'
 import StripePaymentForm from '../StripePaymentForm'
 
 const money = (n: number, c: string) => {
@@ -396,7 +397,7 @@ function CancelPanel({ m, api, apiBase, studioSlug, reload, onClose, onDone }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // A declined card or 3-D Secure on the notice charge: pay it here, then poll until the cancel lands.
-  const [payment, setPayment] = useState<{ client_secret: string; amount: number; currency: string; stripeAccountId: string } | null>(null)
+  const [payment, setPayment] = useState<{ payment_id: string; client_secret: string; amount: number; currency: string; stripeAccountId: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   useEffect(() => {
@@ -419,7 +420,7 @@ function CancelPanel({ m, api, apiBase, studioSlug, reload, onClose, onDone }: {
         const orgRes = await fetch(`${apiBase.split('/api/')[0]}/api/public/${studioSlug}`)
         const org = orgRes.ok ? await orgRes.json() : null
         if (!org?.stripe_account_id) { setError("This studio can't take card payments right now."); return }
-        setPayment({ client_secret: data.client_secret, amount: data.amount, currency: data.currency, stripeAccountId: org.stripe_account_id })
+        setPayment({ payment_id: data.payment_id, client_secret: data.client_secret, amount: data.amount, currency: data.currency, stripeAccountId: org.stripe_account_id })
         return
       }
       if (!res.ok) { setError(data?.error ?? 'Could not cancel your membership.'); return }
@@ -433,12 +434,16 @@ function CancelPanel({ m, api, apiBase, studioSlug, reload, onClose, onDone }: {
 
   const pollUntilCancelled = async () => {
     setConfirming(true)
-    for (let i = 0; i < 10; i++) {
-      await new Promise(r => setTimeout(r, 1500))
-      const list = await reload()
-      const next = list.find(x => x.id === m.id)
-      if (next?.cancel_at || next?.status === 'cancelled') { onDone(next); return }
-    }
+    const next = await waitForPayment({
+      paymentId: payment?.payment_id, what: 'cancellation',
+      // `api` starts at …/members/me/memberships; payments sit beside it.
+      confirm: () => api(`/../payments/${payment?.payment_id}/confirm`, { method: 'POST' }),
+      look: async () => {
+        const mine = (await reload()).find(x => x.id === m.id)
+        return mine?.cancel_at || mine?.status === 'cancelled' ? mine : null
+      },
+    })
+    if (next) { onDone(next); return }
     setConfirming(false)
     setPayment(null)
     setError('Payment received. Your cancellation should show here in a few minutes.')

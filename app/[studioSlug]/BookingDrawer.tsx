@@ -23,6 +23,7 @@ import { BOOKING_RESUME_KEY } from '@/lib/bookingResume'
 import { clearDeadSession, SESSION_EXPIRED_MESSAGE } from '@/lib/deadSession'
 import { DEMO_SIGN_UP_CLOSED_MESSAGE, isDemoSignUpClosed } from '@/lib/demo'
 import { useMemberSchedule } from '@/lib/store/memberSchedule'
+import { isAlreadyPaid, waitForPayment } from '@/lib/confirmPayment'
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL
 
@@ -160,6 +161,7 @@ export default function BookingDrawer() {
   const [waitlistError, setWaitlistError] = useState('')
 
   const [dropInSecret, setDropInSecret] = useState<string | null>(null)
+  const paymentIdRef = useRef<string | undefined>(undefined)
   const [dropInBusy, setDropInBusy] = useState(false)
   const [purchaseSecret, setPurchaseSecret] = useState<{ templateId: string; clientSecret: string } | null>(null)
   const [purchaseBusyId, setPurchaseBusyId] = useState('')
@@ -546,42 +548,51 @@ export default function BookingDrawer() {
     }
   }
 
-  const pollForConfirmedBooking = async (since: number) => {
+  const confirmPayment = () => fetch(`${apiUrl}/api/organisations/${orgId}/members/me/payments/${paymentIdRef.current}/confirm`, {
+    method: 'POST', headers: { Authorization: `Bearer ${accessToken}` },
+  })
+
+  const pollForConfirmedBooking = async () => {
     setConfirmingLabel('Payment received — confirming your booking...')
     setStep('confirming')
-    for (let attempt = 0; attempt < 10; attempt++) {
-      await new Promise(r => setTimeout(r, 1500))
-      const res = await fetch(`${apiUrl}/api/organisations/${orgId}/members/me/bookings`, {
-        headers: { Authorization: `Bearer ${accessToken}` }
-      })
-      if (res.ok) {
-        const bookings = await res.json()
-        const match = bookings
-          .filter((b: any) => b.status === 'confirmed' && new Date(b.booked_at).getTime() >= since)
-          .sort((a: any, b: any) => new Date(b.booked_at).getTime() - new Date(a.booked_at).getTime())[0]
-        if (match) { setConfirmedBooking({ id: match.id, status: match.status, guestCount: 0, calendar_ics_url: match.calendar_ics_url, calendar_google_url: match.calendar_google_url }); return }
-      }
-    }
-    setError("Your payment succeeded, but we're still confirming your booking. Check My Bookings in a minute — if it's not there, contact the studio.")
+    const match = await waitForPayment<any>({
+      confirm: confirmPayment, paymentId: paymentIdRef.current, what: 'booking',
+      look: async () => {
+        const res = await fetch(`${apiUrl}/api/organisations/${orgId}/members/me/bookings`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        })
+        if (!res.ok) return null
+        return (await res.json()).find((b: any) => b.status === 'confirmed' && b.session_occurrence_id === occurrence.occurrence_id)
+      },
+    })
+    if (match) { setConfirmedBooking({ id: match.id, status: match.status, guestCount: 0, calendar_ics_url: match.calendar_ics_url, calendar_google_url: match.calendar_google_url }); return }
+    setError("Your payment went through, but your booking isn't showing yet. Please don't pay again. Check Home in a few minutes; if it's not there, contact the studio.")
   }
 
   const pollForIssuedPassThenBook = async (templateId: string) => {
     setConfirmingLabel('Payment received — issuing your pass...')
     setStep('confirming')
-    for (let attempt = 0; attempt < 12; attempt++) {
-      await new Promise(r => setTimeout(r, 1500))
-      const res = await fetch(`${apiUrl}/api/organisations/${orgId}/members/me/passes`, {
-        headers: { Authorization: `Bearer ${accessToken}` }
-      })
-      if (res.ok) {
-        const passes = await res.json()
-        // The pass the webhook just issued: same template, and an id we didn't already hold.
-        const found = passes.find((p: any) =>
+    const found = await waitForPayment({
+      confirm: confirmPayment, paymentId: paymentIdRef.current, what: 'pass', tries: 12,
+      look: async () => {
+        const res = await fetch(`${apiUrl}/api/organisations/${orgId}/members/me/passes`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        })
+        if (!res.ok) return null
+        // The pass just issued: same template, and an id we didn't already hold.
+        return (await res.json()).find((p: any) =>
           p.pass_template_id === templateId && !passIdsBeforePurchaseRef.current.has(p.id))
-        if (found) { await handleConfirmBooking(true, 'pass'); return }
-      }
-    }
-    setError("Your payment succeeded, but we're still issuing your pass. Check My Passes in a minute, then come back and book.")
+      },
+    })
+    if (found) { await handleConfirmBooking(true, 'pass'); return }
+    setError("Your payment went through and your pass is on its way. Please don't pay again. Check My passes in a few minutes, then come back and book.")
+  }
+
+  // They'd already paid: once it's recorded, re-read the options, which now offer the pass or show
+  // the booking.
+  const showAlreadyPaid = (data: { status?: string; error?: string }) => {
+    if (data.status === 'paid') setOptionsReload(n => n + 1)
+    else setNote(data.error ?? "You've already paid for this. It will show in your account in a moment.")
   }
 
   const startDropInPayment = async () => {
@@ -596,6 +607,7 @@ export default function BookingDrawer() {
         body: JSON.stringify({ session_occurrence_id: occurrence.occurrence_id })
       })
       const data = await res.json().catch(() => null)
+      if (isAlreadyPaid(res, data)) { showAlreadyPaid(data); return }
       if (!res.ok) {
         const message: string = data?.error ?? ''
         if (isWaiverOrTermsError(message)) {
@@ -611,6 +623,7 @@ export default function BookingDrawer() {
         setNote(message || "Couldn't start payment. Please try again.")
         return
       }
+      paymentIdRef.current = data.payment_id
       setDropInSecret(data.client_secret)
     } finally {
       paymentStartingRef.current = false
@@ -629,7 +642,9 @@ export default function BookingDrawer() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       })
       const data = await res.json().catch(() => null)
+      if (isAlreadyPaid(res, data)) { showAlreadyPaid(data); return }
       if (!res.ok) { setNote(data?.error ?? "Couldn't start payment. Please try again."); return }
+      paymentIdRef.current = data.payment_id
       setPurchaseSecret({ templateId, clientSecret: data.client_secret })
 
       // Snapshot the passes the member already holds, so the post-payment poll can tell the
@@ -1139,7 +1154,7 @@ export default function BookingDrawer() {
                                 clientSecret={dropInSecret}
                                 stripeAccountId={stripeAccountId}
                                 submitLabel="Pay & book"
-                                onSuccess={() => { setDropInSecret(null); pollForConfirmedBooking(Date.now() - 5000) }}
+                                onSuccess={() => { setDropInSecret(null); pollForConfirmedBooking() }}
                                 onError={msg => setNote(msg)}
                                 onExpired={() => { setDropInSecret(null); setNote("That payment is closed. If you've just paid, check Home before paying again — otherwise tap the button to start a new one.") }}
                               />

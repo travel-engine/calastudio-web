@@ -5,6 +5,7 @@ import Link from 'next/link'
 import StripePaymentForm from './StripePaymentForm'
 import styles from './photofirst.module.css'
 import { studioPath } from '@/lib/seo'
+import { isAlreadyPaid, waitForPayment } from '@/lib/confirmPayment'
 import { dateOnlyLabel, localDateKey, periodUnit, priceLabel, type MembershipOffer, type MembershipQuote } from '@/lib/memberships'
 
 const money = (n: number, c: string) => {
@@ -39,6 +40,7 @@ export default function MembershipPurchaseModal({
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>('choose')
   const [error, setError] = useState('')
+  const paymentId = useRef<string | undefined>(undefined)
   const idsBefore = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -79,6 +81,7 @@ export default function MembershipPurchaseModal({
         body: JSON.stringify(fixed ? {} : { start_date: startDate }),
       })
       const data = await res.json().catch(() => null)
+      if (isAlreadyPaid(res, data)) { setPhase(data.status === 'paid' ? 'done' : 'pending'); return }
       if (!res.ok) {
         setError(res.status === 409
           ? "This studio can't take card payments right now."
@@ -86,6 +89,7 @@ export default function MembershipPurchaseModal({
         setPhase('error')
         return
       }
+      paymentId.current = data.payment_id
       setClientSecret(data.client_secret)
       setPhase('pay')
     } catch {
@@ -94,18 +98,21 @@ export default function MembershipPurchaseModal({
     }
   }
 
-  // The webhook creates the membership a beat after the charge confirms — poll briefly.
   const pollForMembership = async () => {
     setPhase('confirming')
-    for (let i = 0; i < 10; i++) {
-      await new Promise(r => setTimeout(r, 1500))
-      const res = await fetch(base, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
-      if (res?.ok) {
+    const joined = await waitForPayment({
+      paymentId: paymentId.current, what: 'membership',
+      confirm: () => fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${orgId}/members/me/payments/${paymentId.current}/confirm`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      }),
+      look: async () => {
+        const res = await fetch(base, { headers: { Authorization: `Bearer ${token}` } })
+        if (!res.ok) return null
         const list: { id: string; template_id: string }[] = await res.json()
-        if (list.some(m => m.template_id === template.id && !idsBefore.current.has(m.id))) { setPhase('done'); return }
-      }
-    }
-    setPhase('pending')
+        return list.some(m => m.template_id === template.id && !idsBefore.current.has(m.id))
+      },
+    })
+    setPhase(joined ? 'done' : 'pending')
   }
 
   const total = quote ? money(quote.price, quote.currency) : null
