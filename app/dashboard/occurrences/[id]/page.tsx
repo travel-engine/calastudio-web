@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter, useParams } from 'next/navigation'
 import { Check, Download, Plus, Sparkles, UserPlus, X } from 'lucide-react'
@@ -10,16 +11,33 @@ import Forbidden from '@/app/components/Forbidden'
 import { can } from '@/lib/permissions'
 import { canViewBookings, canManageBookings, canManageOccurrences, canMarkAttended, canAddStudent, canAddMember, canViewMembers } from '@/lib/roles'
 import { displayName, teacherName } from '@/lib/names'
-import AddMemberModal from '@/app/components/AddMemberModal'
-import CancelOccurrenceModal from '@/app/components/CancelOccurrenceModal'
 import ClassActivity from '@/app/components/ClassActivity'
-import IssuePassModal from '@/app/components/IssuePassModal'
 import { dayKey, formatClock, formatShortDate } from '@/lib/dates'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
 import { Breadcrumb, Button, Card, CheckRow, Chip, EmptyState, Field, Modal, PageHeader, alertStyle, buttonStyle, controlStyle, smallCapsStyle, type ChipTone } from '@/app/components/admin'
 import ui from '@/app/components/admin/admin.module.css'
 import styles from '@/app/dashboard/dashboard.module.css'
 import { MEMBERSHIP_STATUS, isLiveMembership, type StaffMembership } from '@/lib/memberships'
+import { loadChunk } from '@/lib/loadChunk'
+
+// Opened from a button, so not part of what the roster has to download first.
+const AddMemberModal = dynamic(() => loadChunk(() => import('@/app/components/AddMemberModal')), { ssr: false })
+const CancelOccurrenceModal = dynamic(() => loadChunk(() => import('@/app/components/CancelOccurrenceModal')), { ssr: false })
+const IssuePassModal = dynamic(() => loadChunk(() => import('@/app/components/IssuePassModal')), { ssr: false })
+
+// Grey rows while the roster loads, the size of real ones so nothing jumps when they arrive.
+function RosterSkeleton() {
+  return (
+    <div role="status" aria-label="Loading the roster">
+      {[0, 1, 2, 3, 4].map(i => (
+        <div key={i} aria-hidden style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 64, padding: '0 16px', borderTop: i ? `1px solid ${color.divider}` : 0 }}>
+          <span style={{ width: `${38 + (i % 3) * 8}%`, height: 14, borderRadius: 7, background: color.divider }} />
+          <span style={{ width: 84, height: 40, borderRadius: radius.control, background: color.divider }} />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 interface SessionDetail {
   id: string
@@ -465,8 +483,11 @@ export default function OccurrenceDetailPage() {
         return
       }
 
-      await Promise.all([loadOccurrence(org.id, t), refreshRoster(org.id, t)])
+      // Show the class as soon as it's here; the roster fills in when it arrives.
+      const roster = refreshRoster(org.id, t)
+      await loadOccurrence(org.id, t)
       setLoading(false)
+      await roster
     }
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -816,8 +837,11 @@ export default function OccurrenceDetailPage() {
     return (
       <div className={styles.shell}>
         <Sidebar active="schedule" />
-        <div className={styles.main} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ color: color.muted }}>Loading…</div>
+        <div className={styles.main}>
+          <div style={{ maxWidth: space.pageMaxWidth, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: space.cardGap }}>
+            <Breadcrumb items={[{ label: 'Schedule', href: '/dashboard/schedule' }, { label: 'Loading…' }]} />
+            <Card style={{ overflow: 'hidden' }}><RosterSkeleton /></Card>
+          </div>
         </div>
       </div>
     )
@@ -1328,9 +1352,9 @@ export default function OccurrenceDetailPage() {
           <Card style={{ overflow: 'hidden' }} aria-label="Roster">
             <div role="tablist" aria-label="Roster" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '8px 12px 0', borderBottom: `1px solid ${color.border}` }}>
               {([
-                ['booked', `Booked (${capacity === null ? booked : `${booked}/${capacity}`})`],
-                ['waitlist', `Waitlist (${waitlist.length})`],
-                ['cancelled', `Cancelled (${cancelledRows.length})`],
+                ['booked', bookingsLoading ? 'Booked' : `Booked (${capacity === null ? booked : `${booked}/${capacity}`})`],
+                ['waitlist', bookingsLoading ? 'Waitlist' : `Waitlist (${waitlist.length})`],
+                ['cancelled', bookingsLoading ? 'Cancelled' : `Cancelled (${cancelledRows.length})`],
               ] as [Tab, string][]).map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={ui.focusable} style={tabStyle(tab === key)}>
                   {label}
@@ -1339,7 +1363,7 @@ export default function OccurrenceDetailPage() {
             </div>
 
             {bookingsLoading ? (
-              <p style={{ margin: 0, padding: 20, fontSize: 15, color: color.muted }}>Loading…</p>
+              <RosterSkeleton />
             ) : rosterError ? (
               <EmptyState
                 message="Couldn't load the bookings for this class. Try again, and contact support if it keeps happening."
@@ -1596,7 +1620,8 @@ export default function OccurrenceDetailPage() {
             )}
           </Card>
 
-          <ClassActivity orgId={orgId} token={token} occurrenceId={occurrence.id} refreshKey={activityKey} timeZone={timeZone} currency={orgCurrency} linkMembers={canViewMembers(roles)} />
+          {/* After the roster, so it isn't pushed down the page as rows arrive. */}
+          {!bookingsLoading && <ClassActivity orgId={orgId} token={token} occurrenceId={occurrence.id} refreshKey={activityKey} timeZone={timeZone} currency={orgCurrency} linkMembers={canViewMembers(roles)} />}
         </div>
       </div>
 
