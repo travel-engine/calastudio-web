@@ -82,6 +82,12 @@ export interface BookingOptions {
   /** Most guests the member's passes cover together (credits drawn across passes), capped by
    *  guest_max_per_booking but not by spots. Null when no pass applies. */
   guest_max_with_passes?: number | null
+  /** Which passes the booking would use for each guest count, chosen by the API exactly as booking
+   *  does. credits_left is after the booking; null = unlimited. Absent on an older API. */
+  pass_use?: {
+    guests: number
+    passes: { member_pass_id: string; name: string; credits: number; credits_left: number | null }[]
+  }[] | null
   // Memberships (API #74). The guest fields here come from the membership plan, not the pass.
   usable_membership?: {
     id: string
@@ -97,6 +103,7 @@ export interface BookingOptions {
 export interface ConfirmedBooking {
   id: string
   status: string
+  guestCount: number
   // "Add to calendar" links from the API; null when the booking isn't upcoming and confirmed.
   calendar_ics_url?: string | null
   calendar_google_url?: string | null
@@ -229,7 +236,11 @@ export const useBookingFlow = create<BookingFlowState>((set) => ({
         canCancel: true, // just booked — within the cancellation window
       })
     }
-    return { confirmedBooking, step: 'success' }
+    // The spots left were counted before this booking, so take off the ones it just used.
+    const occurrence = s.occurrence && s.occurrence.spots_remaining !== null
+      ? { ...s.occurrence, spots_remaining: Math.max(0, s.occurrence.spots_remaining - 1 - confirmedBooking.guestCount) }
+      : s.occurrence
+    return { confirmedBooking, occurrence, step: 'success' }
   }),
   setError: (errorMessage) => set({ errorMessage, step: 'error' }),
   // Reactive fallback — a normal booking attempt just lost the capacity race, so treat it the same

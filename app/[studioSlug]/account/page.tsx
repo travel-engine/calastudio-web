@@ -107,6 +107,8 @@ interface Pass {
 interface Payment {
   id: string
   payment_type: 'booking' | 'pass_purchase' | 'membership_purchase'
+  /** Which membership charge this is; null on older ones and on other payments. */
+  membership_charge?: string | null
   status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'partially_refunded'
   amount: number
   subtotal: number
@@ -159,8 +161,17 @@ const movementLabels: Record<string, string> = {
 const paymentTypeLabels: Record<string, string> = {
   booking: 'Class booking',
   pass_purchase: 'Pass purchase',
-  membership_purchase: 'Membership purchase',
+  membership_purchase: 'Membership payment',
 }
+const membershipChargeLabels: Record<string, string> = {
+  purchase: 'Membership purchase',
+  first: 'Membership purchase',
+  renewal: 'Membership renewal',
+  notice: 'Membership cancellation notice',
+}
+const paymentLabel = (p: Payment) =>
+  (p.payment_type === 'membership_purchase' && membershipChargeLabels[p.membership_charge ?? ''])
+  || (paymentTypeLabels[p.payment_type] ?? p.payment_type)
 
 const inputStyle: React.CSSProperties = {
   width: '100%', padding: '12px 16px', border: '1px solid var(--line-chip)', borderRadius: '10px',
@@ -1455,7 +1466,7 @@ function MemberAccountContent() {
                   >
                     <div>
                       <div style={{ fontWeight: 600, fontSize: '14px', marginBottom: '4px' }}>
-                        {paymentTypeLabels[p.payment_type] ?? p.payment_type}
+                        {paymentLabel(p)}
                         <span style={{ fontWeight: 400, color: 'var(--text-label)', marginLeft: '8px' }}>{formatMoney(p.amount, p.currency)}</span>
                       </div>
                       <div style={{ fontSize: '15px', color: 'var(--text-meta)' }}>
@@ -1533,7 +1544,7 @@ function MemberAccountContent() {
 
       {invoicePayment && (() => {
         const p = invoicePayment
-        const label = paymentTypeLabels[p.payment_type] ?? p.payment_type
+        const label = paymentLabel(p)
         return (
           <div
             onClick={() => setInvoicePayment(null)}
