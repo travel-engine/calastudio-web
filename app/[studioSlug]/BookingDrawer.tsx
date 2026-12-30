@@ -480,7 +480,7 @@ export default function BookingDrawer() {
       })
       const data = await res.json().catch(() => null)
       if (res.ok && data?.booked) {
-        setConfirmedBooking({ id: data.booking.id, status: data.booking.status, calendar_ics_url: data.booking.calendar_ics_url, calendar_google_url: data.booking.calendar_google_url })
+        setConfirmedBooking({ id: data.booking.id, status: data.booking.status, guestCount, calendar_ics_url: data.booking.calendar_ics_url, calendar_google_url: data.booking.calendar_google_url })
       } else if (res.ok && !data?.booked) {
         setNote(use === 'membership'
           ? 'Your membership can’t be used for this class any more — choose another option below.'
@@ -559,7 +559,7 @@ export default function BookingDrawer() {
         const match = bookings
           .filter((b: any) => b.status === 'confirmed' && new Date(b.booked_at).getTime() >= since)
           .sort((a: any, b: any) => new Date(b.booked_at).getTime() - new Date(a.booked_at).getTime())[0]
-        if (match) { setConfirmedBooking({ id: match.id, status: match.status, calendar_ics_url: match.calendar_ics_url, calendar_google_url: match.calendar_google_url }); return }
+        if (match) { setConfirmedBooking({ id: match.id, status: match.status, guestCount: 0, calendar_ics_url: match.calendar_ics_url, calendar_google_url: match.calendar_google_url }); return }
       }
     }
     setError("Your payment succeeded, but we're still confirming your booking. Check My Bookings in a minute — if it's not there, contact the studio.")
@@ -672,7 +672,10 @@ export default function BookingDrawer() {
   const passCreditsShort = !!bookingOptions?.usable_pass_id && (guestsCovered != null
     ? guestCount > guestsCovered
     : bookingOptions.usable_pass_credits_remaining != null && creditsCost > bookingOptions.usable_pass_credits_remaining)
-  const spillsToOtherPasses = !!bookingOptions?.usable_pass_id && !passCreditsShort
+  // The passes this booking will use. The API picks them, and it isn't always the first pass: one
+  // that covers everyone is used before splitting. Undefined on an older API, or when short.
+  const passesUsed = bookingOptions?.pass_use?.find(u => u.guests === guestCount)?.passes
+  const spillsToOtherPasses = !passesUsed && !!bookingOptions?.usable_pass_id && !passCreditsShort
     && bookingOptions.usable_pass_credits_remaining != null && creditsCost > bookingOptions.usable_pass_credits_remaining
 
   // The studio's passes, each with Buy now → Stripe → pass issued → booking made. Shown when the
@@ -1041,12 +1044,25 @@ export default function BookingDrawer() {
               })() : bookingOptions.usable_pass_id ? (
                 <div>
                   <div className={styles.infoCard}>
-                    <div style={{ fontWeight: 500, fontSize: '15px' }}>Using your pass</div>
-                    <div style={{ fontSize: '15px', color: 'var(--text-meta)', marginTop: '2px' }}>
-                      {bookingOptions.usable_pass_name}
-                      {bookingOptions.usable_pass_credits_remaining != null &&
-                        ` · ${bookingOptions.usable_pass_credits_remaining} credit${bookingOptions.usable_pass_credits_remaining === 1 ? '' : 's'} left`}
+                    <div style={{ fontWeight: 500, fontSize: '15px' }}>
+                      {passesUsed && passesUsed.length > 1
+                        ? `Using ${passesUsed.length} of your passes`
+                        : 'Using your pass'}
                     </div>
+                    {passesUsed ? passesUsed.map(p => (
+                      <div key={p.member_pass_id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '15px', color: 'var(--text-meta)', marginTop: '6px' }}>
+                        <span style={{ minWidth: 0 }}>{p.name}</span>
+                        <span style={{ flexShrink: 0, textAlign: 'right' }}>
+                          {p.credits_left === null ? 'Unlimited' : `${p.credits} credit${p.credits === 1 ? '' : 's'}, ${p.credits_left} left after`}
+                        </span>
+                      </div>
+                    )) : (
+                      <div style={{ fontSize: '15px', color: 'var(--text-meta)', marginTop: '2px' }}>
+                        {bookingOptions.usable_pass_name}
+                        {bookingOptions.usable_pass_credits_remaining != null &&
+                          ` · ${bookingOptions.usable_pass_credits_remaining} credit${bookingOptions.usable_pass_credits_remaining === 1 ? '' : 's'} left`}
+                      </div>
+                    )}
                   </div>
                   {renderGuestSelector()}
                   {spillsToOtherPasses && (
@@ -1221,7 +1237,10 @@ export default function BookingDrawer() {
             <div className={`${styles.resultCircle} ${styles.resultCircleSolid}`}>✓</div>
             <h3 className={styles.resultTitle}>You&apos;re booked</h3>
             <p className={styles.drawerText}>
-              You&apos;re booked for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}. A confirmation email is on its way.
+              {confirmedBooking.guestCount > 0
+                ? `You and ${confirmedBooking.guestCount} guest${confirmedBooking.guestCount === 1 ? ' are' : 's are'} booked for`
+                : "You're booked for"}{' '}
+              {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}. A confirmation email is on its way.
             </p>
             <CalendarLinks icsUrl={confirmedBooking.calendar_ics_url} googleUrl={confirmedBooking.calendar_google_url} />
             <a href={accountHref} className={styles.blockBtn} style={{ display: 'block', textAlign: 'center' }}>

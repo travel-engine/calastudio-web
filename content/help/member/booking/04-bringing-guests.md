@@ -12,6 +12,8 @@ If your studio allows guests, you can bring a friend along. Your guest doesn't n
 
 Before confirming, choose how many guests you're bringing. You'll only see as many as there are spots left.
 
+If you're paying with a pass, you'll see which passes the booking uses, how many credits come from each, and how many are left afterwards. One pass is used if it covers everyone. If not, the credits come from several of your passes.
+
 ## Adding a guest to a booking you've already made
 
 1. Go to **My account → My bookings**
