@@ -8,7 +8,9 @@ import PassPurchaseModal from './PassPurchaseModal'
 import MembershipPurchaseModal from './MembershipPurchaseModal'
 import { capLabel, coverageLabel, membershipTerms, priceLabel, type MembershipTemplate } from '@/lib/memberships'
 import styles from './photofirst.module.css'
+import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { studioPath } from '@/lib/seo'
+import { discountResult, type MemberDiscount } from '@/lib/discounts'
 
 export interface PassTemplate {
   id: string
@@ -28,7 +30,15 @@ export interface PassTemplate {
   new_members_only?: boolean
 }
 
-type Eligibility = { eligible: boolean | null; ineligible_reason: 'limit_reached' | 'not_new_member' | null }
+// What the signed-in member pays (with any discount) and whether they may buy it.
+type MemberOffer = DiscountedPrice & { eligible: boolean | null; ineligible_reason: 'limit_reached' | 'not_new_member' | null }
+
+// Discounts to mention to someone whose prices can't include one yet; the API sends none to a member
+// who already sees their own prices.
+interface DiscountHint {
+  prompt: 'sign_in' | 'set_type' | null
+  discounts: (Pick<MemberDiscount, 'name' | 'result_type' | 'amount'> & { all_passes: boolean })[]
+}
 
 const INELIGIBLE: Record<string, string> = {
   limit_reached: 'You’ve already used this offer',
@@ -99,8 +109,11 @@ export default function PricingList({
   const [buying, setBuying] = useState<PassTemplate | null>(null)
   const [justBought, setJustBought] = useState<string | null>(null)
   const [joining, setJoining] = useState<MembershipTemplate | null>(null)
-  // For a signed-in member: which limited offers they can't buy (the page itself is cached for all).
-  const [eligibility, setEligibility] = useState<Record<string, Eligibility>>({})
+  // For a signed-in member: their own prices, and which limited offers they can't buy (the page
+  // itself is cached for everyone at the normal prices).
+  const [mine, setMine] = useState<Record<string, MemberOffer>>({})
+
+  const [hint, setHint] = useState<DiscountHint | null>(null)
 
   useEffect(() => {
     const supabase = createClient()
@@ -109,19 +122,28 @@ export default function PricingList({
     return () => subscription.unsubscribe()
   }, [])
 
-  const hasLimits = templates.some(t => t.limit_per_member || t.new_members_only)
   useEffect(() => {
-    if (!token || !hasLimits) { setEligibility({}); return }
+    if (!token) { setMine({}); return }
     let cancelled = false
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/public/${studioSlug}/pass-templates`, { headers: { Authorization: `Bearer ${token}` } })
       .then(r => (r.ok ? r.json() : []))
-      .then((rows: (PassTemplate & Eligibility)[]) => {
+      .then((rows: (PassTemplate & MemberOffer)[]) => {
         if (cancelled) return
-        setEligibility(Object.fromEntries(rows.map(r => [r.id, { eligible: r.eligible ?? null, ineligible_reason: r.ineligible_reason ?? null }])))
+        setMine(Object.fromEntries(rows.map(r => [r.id, r])))
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [token, hasLimits, studioSlug, justBought])
+  }, [token, studioSlug, justBought])
+
+  useEffect(() => {
+    if (token === undefined || templates.length === 0) return
+    let cancelled = false
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/public/${studioSlug}/discounts`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+      .then(r => (r.ok ? r.json() : null))
+      .then((h: DiscountHint | null) => { if (!cancelled) setHint(h) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [token, studioSlug, templates.length])
 
   if (templates.length === 0 && memberships.length === 0) {
     return <div className={styles.emptyState}>This studio doesn&apos;t have any passes for sale right now.</div>
@@ -178,6 +200,16 @@ export default function PricingList({
       )}
 
       {both && <h2 className={styles.passesH2}>Class passes</h2>}
+      {hint?.prompt && hint.discounts.length > 0 && (
+        <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.55, color: 'var(--text-body)' }}>
+          <strong style={{ color: 'var(--ink)' }}>
+            {hint.discounts.map(d => `${d.name}: ${discountResult(d, currency, money)}${d.all_passes ? '' : d.result_type === 'fixed_price' ? ' for selected passes' : ' selected passes'}`).join(' · ')}.
+          </strong>{' '}
+          {hint.prompt === 'sign_in'
+            ? <><Link href={studioPath(studioSlug, '/account')} style={{ textDecoration: 'underline' }}>Sign in</Link> to see your price.</>
+            : <>To see if you qualify, add your date of birth in <Link href={studioPath(studioSlug, '/account')} style={{ textDecoration: 'underline' }}>your account</Link> or ask the studio.</>}
+        </p>
+      )}
       {templates.length > 0 && <div className={styles.passGridFull}>
         {templates.map(t => {
           const expiry = expiryText(t)
@@ -186,7 +218,7 @@ export default function PricingList({
           return (
             <div key={t.id} className={styles.passListCard}>
               <div className={styles.passListName}>{t.name}</div>
-              <div className={styles.passListPrice}>{money(t.price, t.currency || currency)}</div>
+              <div className={styles.passListPrice}><PriceTag value={mine[t.id] ?? t} currency={t.currency || currency} format={money} /></div>
               {limitLabels(t).length > 0 && (
                 <div className={styles.passListMuted} style={{ marginTop: '4px', fontWeight: 600 }}>{limitLabels(t).join(' · ')}</div>
               )}
@@ -200,11 +232,11 @@ export default function PricingList({
               </CardDetails>
 
               <div style={{ marginTop: 'auto', paddingTop: '16px' }}>
-                {justBought !== t.id && eligibility[t.id]?.eligible === false ? (
+                {justBought !== t.id && mine[t.id]?.eligible === false ? (
                   <div style={{ fontSize: '15px', color: 'var(--text-meta)', fontWeight: 600 }}>
-                    {INELIGIBLE[eligibility[t.id].ineligible_reason ?? ''] ?? 'Not available to you'}
+                    {INELIGIBLE[mine[t.id].ineligible_reason ?? ''] ?? 'Not available to you'}
                   </div>
-                ) : action(t.id, 'Buy this pass', () => setBuying(t), 'Added')}
+                ) : action(t.id, 'Buy this pass', () => setBuying({ ...t, ...mine[t.id] }), 'Added')}
               </div>
             </div>
           )

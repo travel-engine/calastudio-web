@@ -1,6 +1,7 @@
 'use client'
 
 import { createClient } from '@/lib/supabase'
+import { isStaff } from '@/lib/roles'
 
 const API = process.env.NEXT_PUBLIC_API_URL
 
@@ -8,7 +9,9 @@ const API = process.env.NEXT_PUBLIC_API_URL
 //
 // Fetched once and cached in memory for the life of the tab: org/roles rarely change, and the
 // sidebar navigates client-side (next/link), so a page switch only pays for its own data call.
-// A full reload starts fresh. The access token is never cached — it's read from the Supabase
+// A reload, or opening the app again, starts from the copy saved on this device, so pages load their
+// data at once instead of after two more round trips; it's checked with the API in the background.
+// The access token is never cached — it's read from the Supabase
 // session on every call, so token refreshes are picked up.
 //
 // Roles here only decide what the UI renders; the API enforces every permission itself.
@@ -32,6 +35,46 @@ export const PLATFORM_ADMIN = 'platform_admin'
 const withPlatformAdmin = (roles: string[], isAdmin: unknown) =>
   isAdmin === true && !roles.includes(PLATFORM_ADMIN) ? [...roles, PLATFORM_ADMIN] : roles
 let cached: ({ userId: string } & Loaded) | null = null
+
+const STORE_KEY = 'calastudio-org-context'
+const STORE_DAYS = 7
+function readStored(userId: string): Loaded | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null')
+    if (s?.userId !== userId || Date.now() - s.at > STORE_DAYS * 864e5 || !s.org?.id || !isStaff(s.roles)) return null
+    const chosen = readChoice(userId)
+    if (chosen && chosen !== s.org.id) return null
+    return { org: s.org, roles: s.roles, permissions: s.permissions, firstName: s.firstName }
+  } catch { return null }
+}
+// Staff only: members don't use the dashboard.
+function writeStored(userId: string, l: Loaded | null) {
+  try {
+    if (l && isStaff(l.roles)) localStorage.setItem(STORE_KEY, JSON.stringify({ userId, at: Date.now(), ...l }))
+    else localStorage.removeItem(STORE_KEY)
+  } catch { /* storage unavailable */ }
+}
+
+// What the page may show, and the clock and currency it shows it in, depend on these; anything else
+// can wait for the next page.
+const accessKey = (l: Loaded) => JSON.stringify([l.org.id, l.org.currency, l.org.timezone, [...l.roles].sort(), [...l.permissions].sort()])
+
+// The page is already showing from the saved copy. If their access has changed since, start again.
+async function checkStored(token: string, userId: string, shown: Loaded) {
+  const fresh = await fetchOrgAndRoles(token, userId).catch(() => undefined)
+  // Signed out, switched studio or saved Settings meanwhile: that already replaced this copy.
+  if (fresh === undefined || cached?.org !== shown.org) return
+  // Couldn't be read (no access now, or the API is down): next load asks properly.
+  if (fresh === null) { writeStored(userId, null); return }
+  // Roles or permissions come back empty when that request fails (/mine only returns a studio where
+  // they're staff); keep what we had.
+  if (fresh.roles.length === 0) return
+  if (fresh.permissions.length === 0) fresh.permissions = shown.permissions
+  cached = { userId, ...fresh }
+  writeStored(userId, fresh)
+  if (accessKey(fresh) !== accessKey(shown)) window.location.reload()
+}
+
 let inflight: { userId: string; promise: Promise<Loaded | null> } | null = null
 
 // Studio switcher: someone on staff at more than one studio picks which one the dashboard shows.
@@ -118,6 +161,15 @@ export async function getOrgContext(opts: { fresh?: boolean } = {}): Promise<Org
     return { status: 'ok', token, org: cached.org, roles: cached.roles, permissions: cached.permissions, firstName: cached.firstName }
   }
 
+  if (!opts.fresh && !inflight) {
+    const stored = readStored(userId)
+    if (stored) {
+      cached = { userId, ...stored }
+      checkStored(token, userId, stored)
+      return { status: 'ok', token, ...stored }
+    }
+  }
+
   if (!inflight || inflight.userId !== userId || opts.fresh) {
     const promise = fetchOrgAndRoles(token, userId)
     inflight = { userId, promise }
@@ -126,6 +178,7 @@ export async function getOrgContext(opts: { fresh?: boolean } = {}): Promise<Org
   const result = await inflight.promise
   if (!result) return { status: 'no-org' }
   cached = { userId, ...result }
+  writeStored(userId, result)
   return { status: 'ok', token, org: result.org, roles: result.roles, permissions: result.permissions, firstName: result.firstName }
 }
 
@@ -133,5 +186,6 @@ export async function getOrgContext(opts: { fresh?: boolean } = {}): Promise<Org
 export function clearOrgContext() {
   cached = null
   inflight = null
+  try { localStorage.removeItem(STORE_KEY) } catch { /* storage unavailable */ }
   studiosCache = null
 }

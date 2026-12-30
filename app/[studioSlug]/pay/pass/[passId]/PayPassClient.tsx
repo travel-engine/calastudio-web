@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import styles from '../../../photofirst.module.css'
 import StripePaymentForm from '../../../StripePaymentForm'
+import PriceTag from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
 import { studioPath } from '@/lib/seo'
+import { isAlreadyPaid, waitForPayment } from '@/lib/confirmPayment'
 
 // GET  /api/public/{slug}/pass-payments/{passId}?t=…               (no auth) → status + amount
 // POST /api/public/{slug}/pass-payments/{passId}/payment-intent?t=… (no auth) → client_secret
-// The webhook marks the pass paid; this page polls the status afterwards to confirm.
+// POST …/confirm?t=… (no auth) → asks Stripe and marks the pass paid; the page then polls the status.
 
 interface PassPaymentInfo {
   status: 'unpaid' | 'paid' | 'unavailable'
@@ -17,6 +19,9 @@ interface PassPaymentInfo {
   pass_name: string
   member_first_name: string | null
   amount: number
+  normal_price?: number | null
+  discount_name?: string | null
+  percent_off?: number | null
   currency: string
 }
 
@@ -64,7 +69,7 @@ export default function PayPassClient({ studioSlug, studioName, passId, token, s
     try {
       const res = await fetch(`${base}/payment-intent${q}`, { method: 'POST' })
       const data = await res.json().catch(() => null)
-      if (res.status === 409 && data?.code === 'already_paid') { setPhase('paid'); return }
+      if (isAlreadyPaid(res, data)) { setPhase(data.status === 'processing' ? 'pending' : 'paid'); return }
       if (res.status === 409 && data?.code === 'stripe_unavailable') { setPhase('unavailable'); return }
       if (res.status === 404) { setPhase('expired'); return }
       if (!res.ok || !data?.client_secret) { setError(data?.error || "Couldn't start the payment. Please try again."); setPhase('unpaid'); return }
@@ -78,15 +83,19 @@ export default function PayPassClient({ studioSlug, studioName, passId, token, s
     }
   }
 
-  // The webhook records the payment a moment after the card confirms; wait for it before saying "paid".
+  // Wait for the payment to be recorded before saying "paid".
   const confirm = async () => {
     setPhase('confirming')
-    for (let i = 0; i < 10; i++) {
-      await new Promise(r => setTimeout(r, 1500))
-      const r = await fetchInfo()
-      if (r && r !== 'expired' && r.status === 'paid') { setJustPaid(true); setPhase('paid'); return }
-    }
-    setPhase('pending')
+    const paid = await waitForPayment({
+      what: 'paid pass (pay link)',
+      confirm: () => fetch(`${base}/confirm${q}`, { method: 'POST' }),
+      look: async () => {
+        const r = await fetchInfo()
+        return !!r && r !== 'expired' && r.status === 'paid'
+      },
+    })
+    if (paid) setJustPaid(true)
+    setPhase(paid ? 'paid' : 'pending')
   }
 
   const amount = info ? formatMoney(info.amount, info.currency) : ''
@@ -112,7 +121,7 @@ export default function PayPassClient({ studioSlug, studioName, passId, token, s
           <div style={{ marginBottom: 18 }}>
             <div style={{ fontSize: 13, color: 'var(--text-meta)', marginBottom: 4 }}>{name}</div>
             <h1 className={styles.drawerTitle} style={{ margin: 0 }}>{info.pass_name}</h1>
-            <div className={styles.drawerMeta}>{amount}</div>
+            <div style={{ marginTop: 6, fontSize: 26, fontWeight: 700, lineHeight: 1.25, color: 'var(--ink)' }}><PriceTag value={{ ...info, price: info.amount }} currency={info.currency} /></div>
           </div>
 
           {phase === 'paid' && (

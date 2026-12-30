@@ -8,6 +8,7 @@ import { getOrgContext } from '@/lib/orgContext'
 import Sidebar from '@/app/components/Sidebar'
 import Forbidden from '@/app/components/Forbidden'
 import ManagePassModal from '@/app/components/ManagePassModal'
+import { discountResult, type MemberDiscount } from '@/lib/discounts'
 import { canViewPassTemplates, canManagePassTemplates } from '@/lib/roles'
 import { displayName } from '@/lib/names'
 import { formatDayMonth } from '@/lib/dates'
@@ -93,6 +94,8 @@ export default function PassesPage() {
 
   const [templates, setTemplates] = useState<PassTemplate[]>([])
   const [passes, setPasses] = useState<MemberPass[]>([])
+  // Read-only here; set on Revenue → Discounts.
+  const [discounts, setDiscounts] = useState<MemberDiscount[]>([])
 
   // Issue pass modal
   const [showIssueModal, setShowIssueModal] = useState(false)
@@ -143,12 +146,14 @@ export default function PassesPage() {
         return
       }
 
-      const [tplRes, passRes] = await Promise.all([
+      const [tplRes, passRes, discRes] = await Promise.all([
         fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${org.id}/pass-templates`, { headers: { Authorization: `Bearer ${t}` } }),
         fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${org.id}/member-passes`, { headers: { Authorization: `Bearer ${t}` } }),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${org.id}/discounts`, { headers: { Authorization: `Bearer ${t}` } }).catch(() => null),
       ])
       if (tplRes.ok) setTemplates(await tplRes.json())
       if (passRes.ok) setPasses(await passRes.json())
+      if (discRes?.ok) setDiscounts(await discRes.json())
 
       setLoading(false)
     }
@@ -294,6 +299,14 @@ export default function PassesPage() {
                           <span style={{ fontSize: 28, fontWeight: 600, ...tabularNums }}>{formatMoney(t.price, t.currency)}</span>
                           {perClass != null && <span style={{ fontSize: 14, color: color.muted, ...tabularNums }}>{formatMoney(perClass, t.currency)} per class</span>}
                         </div>
+                        {(() => {
+                          const on = discounts.filter(d => d.is_active && !d.never_used_because_of && (!d.pass_template_ids || d.pass_template_ids.includes(t.id)))
+                          return on.length > 0 && (
+                            <Link href="/dashboard/discounts" className={ui.focusable} style={{ fontSize: 14, color: color.primary }}>
+                              {on.map(d => `${d.name}: ${discountResult(d, t.currency)}`).join(' · ')}
+                            </Link>
+                          )
+                        })()}
                         {canManagePassTemplates(roles) && (
                           <div style={{ display: 'flex', gap: 8 }}>
                             <Button size="sm" href={`/dashboard/passes/${t.id}`}>Edit<span className={styles.srOnly}> {t.name}</span></Button>

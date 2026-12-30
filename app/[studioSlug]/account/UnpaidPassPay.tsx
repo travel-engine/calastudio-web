@@ -1,28 +1,31 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import styles from '../photofirst.module.css'
 import StripePaymentForm from '../StripePaymentForm'
+import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
+import { isAlreadyPaid, waitForPayment } from '@/lib/confirmPayment'
 
 // "Unpaid · A$40.00 · Pay now" on a pass the studio added as pay-later (My passes). The member can
 // already book with it; this lets them pay by card here instead of from the reminder email.
-// POST /members/me/member-passes/{id}/payment-intent → PaymentElement; the webhook marks it paid,
-// so afterwards we reload the passes until it shows paid.
+// POST /members/me/member-passes/{id}/payment-intent → PaymentElement; then the API confirms it with
+// Stripe and we reload the passes until it shows paid.
 
-export default function UnpaidPassPay({ api, studioSlug, passId, amount, currency, onPaid }: {
+export default function UnpaidPassPay({ api, studioSlug, passId, value, currency, onPaid }: {
   api: (path: string, init?: RequestInit) => Promise<Response>
   studioSlug: string
   passId: string
-  amount: number
+  value: DiscountedPrice
   currency: string
   onPaid: () => Promise<boolean>
 }) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'pay' | 'confirming' | 'pending'>('idle')
   const [clientSecret, setClientSecret] = useState('')
+  const paymentId = useRef<string | undefined>(undefined)
   const [account, setAccount] = useState('')
   const [error, setError] = useState('')
-  const price = formatMoney(amount, currency)
+  const price = formatMoney(value.price, currency)
 
   const start = async () => {
     setPhase('starting')
@@ -34,7 +37,7 @@ export default function UnpaidPassPay({ api, studioSlug, passId, amount, currenc
       ])
       const org = orgRes.ok ? await orgRes.json() : null
       const data = await res.json().catch(() => null)
-      if (res.status === 409 && data?.code === 'already_paid') { await onPaid(); return }
+      if (isAlreadyPaid(res, data)) { setPhase(await onPaid() ? 'idle' : 'pending'); return }
       if (!res.ok || !data?.client_secret || !org?.stripe_account_id) {
         setError(data?.code === 'stripe_unavailable' || (res.ok && !org?.stripe_account_id)
           ? "Card payments aren't available right now. Please pay the studio directly."
@@ -43,6 +46,7 @@ export default function UnpaidPassPay({ api, studioSlug, passId, amount, currenc
         return
       }
       setAccount(org.stripe_account_id)
+      paymentId.current = data.payment_id
       setClientSecret(data.client_secret)
       setPhase('pay')
     } catch {
@@ -53,18 +57,18 @@ export default function UnpaidPassPay({ api, studioSlug, passId, amount, currenc
 
   const confirm = async () => {
     setPhase('confirming')
-    for (let i = 0; i < 10; i++) {
-      await new Promise(r => setTimeout(r, 1500))
-      if (await onPaid()) return
-    }
-    setPhase('pending')
+    const paid = await waitForPayment({
+      paymentId: paymentId.current, what: 'paid pass', look: onPaid,
+      confirm: () => api(`/members/me/payments/${paymentId.current}/confirm`, { method: 'POST' }),
+    })
+    if (!paid) setPhase('pending')
   }
 
   return (
     <div style={{ borderTop: '1px solid var(--line)', padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, color: 'var(--ink)' }}>
-          <strong>Unpaid</strong> · {price}
+          <strong>Unpaid</strong> · <PriceTag compact value={value} currency={currency} />
           <span style={{ display: 'block', fontSize: 13, color: 'var(--text-meta)' }}>You can already book with this pass.</span>
         </span>
         {(phase === 'idle' || phase === 'starting') && (

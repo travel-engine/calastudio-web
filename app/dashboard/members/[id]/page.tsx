@@ -20,7 +20,9 @@ import ActivityFeed from '@/app/components/ActivityFeed'
 import ManagePassModal from '@/app/components/ManagePassModal'
 import { displayName } from '@/lib/names'
 import { formatClock, formatDayMonth, formatDaysAgo, formatRelativeShort, formatShortDate } from '@/lib/dates'
+import PriceTag from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
+import { memberTypeLabel, type MemberTypeReview } from '@/lib/memberTypes'
 import { memberActivity, memberActivityLabel } from '@/lib/members'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
 import { Breadcrumb, Button, Card, Chip, EmptyState, buttonStyle, cardStyle, smallCapsStyle, type ChipTone } from '@/app/components/admin'
@@ -38,7 +40,11 @@ interface MemberDetail {
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
   address: string | null
-  person_type: string | null
+  person_type: string | null // set by staff; null = follows the date of birth
+  // What applies today, where it came from, and whether staff should look at it.
+  member_type?: string | null
+  member_type_source?: 'staff' | 'date_of_birth' | null
+  member_type_review?: MemberTypeReview
   gender: string | null
   roles: string[]
   join_date: string
@@ -73,6 +79,10 @@ interface MemberPass {
   // Pay-later passes (API: the price agreed for this pass, why it differs from the list price, and
   // whether it's been paid). 'none' = comp or no payment recorded.
   price?: number | null
+  // The pass's normal price then, and the member discount used (null when none was).
+  normal_price?: number | null
+  discount_name?: string | null
+  percent_off?: number | null
   price_reason?: string | null
   payment_status?: 'paid' | 'unpaid' | 'none'
   payment_reminder_sent_at?: string | null
@@ -128,9 +138,6 @@ const orderTypeLabels: Record<string, string> = {
 
 const genderLabels: Record<string, string> = {
   male: 'Male', female: 'Female', other: 'Other', prefer_not_to_say: 'Prefer not to say',
-}
-const personTypeLabels: Record<string, string> = {
-  adult: 'Adult', child: 'Child', senior: 'Senior', student: 'Student',
 }
 
 // Status words carry the meaning; tone reinforces it. "Pending" reads as "Awaiting payment" (handoff).
@@ -350,6 +357,9 @@ export default function MemberDetailPage() {
               {p.pass_template?.name ?? 'Pass'}
               {p.notes ? <span style={{ fontWeight: 400, color: color.muted }}> · {p.notes}</span> : null}
             </span>
+            {p.payment_status !== 'unpaid' && p.price != null && p.normal_price != null && p.price < p.normal_price && (
+              <span style={{ fontSize: 14, color: color.muted, ...tabularNums }}><PriceTag compact value={{ ...p, price: p.price }} currency={currency} /></span>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {isCredit && (
                 <div aria-hidden style={{ width: 160, height: 6, borderRadius: 3, background: color.track, overflow: 'hidden' }}>
@@ -380,7 +390,7 @@ export default function MemberDetailPage() {
         </div>
         {p.payment_status === 'unpaid' && (
           <UnpaidPassActions api={authedFetch} passId={p.id} passName={p.pass_template?.name ?? 'Pass'}
-            amount={p.price ?? 0} currency={currency} reason={p.price_reason ?? null}
+            value={{ ...p, price: p.price ?? 0 }} currency={currency} reason={p.price_reason ?? null}
             reminderSentAt={p.payment_reminder_sent_at ?? null} timeZone={timeZone}
             canMarkPaid={can(permissions, 'pass.mark_paid')}
             canRemind={can(permissions, 'pass.send_payment_reminder')}
@@ -464,7 +474,8 @@ export default function MemberDetailPage() {
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                       {staffRoleLabel(member.roles) && <Chip tone="info">{staffRoleLabel(member.roles)}</Chip>}
-                      {member.person_type && <Chip>{personTypeLabels[member.person_type] ?? member.person_type}</Chip>}
+                      {(member.member_type ?? member.person_type) && <Chip>{memberTypeLabel((member.member_type ?? member.person_type) as string)}</Chip>}
+                      {member.member_type_review === 'check' && <Chip tone="warn">Check member type</Chip>}
                       {activity?.kind === 'seen'
                         ? <Chip>Active {formatRelativeShort(activity.at)}</Chip>
                         : activity && <Chip tone="warn">{activity.kind === 'never' ? "Hasn't signed in yet" : memberActivityLabel(activity)}</Chip>}
@@ -598,6 +609,8 @@ export default function MemberDetailPage() {
                       <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '14px 20px' }}>
                         {[
                           ['Date of birth', member.date_of_birth ? formatDayMonth(member.date_of_birth) : null],
+                          ['Member type', member.member_type
+                            ? `${memberTypeLabel(member.member_type)}, ${member.member_type_source === 'staff' ? 'set by staff' : 'from date of birth'}` : null],
                           ['Emergency contact', member.emergency_contact_name
                             ? `${member.emergency_contact_name}${member.emergency_contact_phone ? ` · ${member.emergency_contact_phone}` : ''}` : null],
                           ['Address', member.address],

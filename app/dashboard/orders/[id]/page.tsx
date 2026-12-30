@@ -62,6 +62,9 @@ interface OrderDetail {
   // order) — kept optional so a future addition is picked up without a type change, and every use
   // below tolerates it being absent.
   refunded_amount?: number | null
+  // Pass sales: the normal price then, and the member discount used.
+  normal_price?: number | null
+  discount_name?: string | null
   receipt_reference: string
   pass: PassOrderDetail | null
 }
@@ -337,6 +340,12 @@ export default function OrderDetailPage() {
                       {order.card_brand && <span style={{ color: color.muted }}>{' · '}{order.card_brand.charAt(0).toUpperCase() + order.card_brand.slice(1)}{order.card_last4 ? ` ending ${order.card_last4}` : ''}</span>}
                     </div>
                     <dl style={{ margin: '18px 0 0', borderTop: `1px solid ${color.divider}`, paddingTop: 10 }}>
+                      {order.normal_price != null && order.normal_price > order.amount && (
+                        <>
+                          <Row label="Normal price" value={formatMoney(order.normal_price, order.currency)} />
+                          <Row label={order.discount_name ?? 'Price set by staff'} value={`− ${formatMoney(order.normal_price - order.amount, order.currency)}`} />
+                        </>
+                      )}
                       <Row label="Subtotal" value={formatMoney(order.subtotal, order.currency)} />
                       {hasTax && <Row label={`${order.tax_name ?? 'Tax'} (${order.tax_rate}%)`} value={formatMoney(order.tax_amount, order.currency)} />}
                       <Row label="Total" value={formatMoney(order.amount, order.currency)} strong />

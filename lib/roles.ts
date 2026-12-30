@@ -48,6 +48,9 @@ export const canResendTeacherInvite = (roles: string[]) => has(roles, [ADMIN])
 export const canViewPassTemplates = (roles: string[]) => has(roles, [ADMIN, TEACHER_SUPER])
 export const canManagePassTemplates = (roles: string[]) => has(roles, [ADMIN])
 // Memberships (spec 05 §5.2): same split as pass templates; Senior teachers can look, only Admin edits.
+// Member discounts (Revenue → Discounts)
+export const canViewDiscounts = (roles: string[]) => has(roles, [ADMIN, TEACHER_SUPER])
+export const canManageDiscounts = (roles: string[]) => has(roles, [ADMIN])
 export const canViewMembershipTemplates = (roles: string[]) => has(roles, [ADMIN, TEACHER_SUPER])
 export const canManageMembershipTemplates = (roles: string[]) => has(roles, [ADMIN])
 // Members' memberships (MemberMembershipEndpoints.cs): list, comp, cancel with refund. Price changes are Admin only.

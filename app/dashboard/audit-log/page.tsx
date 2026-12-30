@@ -95,6 +95,7 @@ const entityTypeLabels: Record<string, string> = {
   session_occurrence: 'Occurrence',
   booking: 'Booking',
   pass_template: 'Pass template',
+  member_discount: 'Discount',
   member_pass: 'Member pass',
   membership_template: 'Membership',
   member_membership: 'Member membership',

@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { can } from '@/lib/permissions'
+import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
+import { memberTypeLabel, type MemberTypeReview } from '@/lib/memberTypes'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 import { Button, CheckRow, Field, buttonStyle, controlStyle } from '@/app/components/admin'
 import ui from '@/app/components/admin/admin.module.css'
@@ -20,6 +22,13 @@ interface PassTemplate {
   price: number
   currency: string
   is_active: boolean
+}
+
+// GET /members/{id}/pass-prices: what each pass costs this member, and why.
+interface MemberPrices {
+  member_type: string | null
+  member_type_review: MemberTypeReview
+  passes: (DiscountedPrice & { pass_template_id: string; checks: { name: string; used: boolean; note: string }[] })[]
 }
 
 // 'unpaid' = added now, member pays later (Mark as paid / payment reminder); '' = comp, no payment.
@@ -48,6 +57,7 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
   onIssued: (message: string | null) => void
 }) {
   const [templates, setTemplates] = useState<PassTemplate[]>([])
+  const [prices, setPrices] = useState<MemberPrices | null | 'failed'>(null)
   const [form, setForm] = useState(EMPTY)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -57,8 +67,14 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
     api('/pass-templates').then(async res => {
       if (active && res.ok) setTemplates((await res.json() as PassTemplate[]).filter(t => t.is_active))
     }).catch(() => {})
+    api(`/members/${memberId}/pass-prices`).then(async res => { if (active) setPrices(res.ok ? await res.json() : 'failed') })
+      .catch(() => { if (active) setPrices('failed') })
     return () => { active = false }
-  }, [api])
+  }, [api, memberId])
+
+  // This member's price for the chosen pass (with any discount), not the pass's normal price.
+  const known = prices && prices !== 'failed' ? prices : null
+  const mine = known?.passes.find(p => p.pass_template_id === form.passTemplateId)
 
   const submit = async () => {
     if (!form.passTemplateId) { setError('Choose a pass'); return }
@@ -66,7 +82,8 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
     const method = form.paymentMethod
     const isComp = method === ''
     const priceNum = form.price.trim() === '' ? null : Number(form.price)
-    const overridden = !isComp && priceNum !== null && tpl !== undefined && priceNum !== tpl.price
+    const usual = mine?.price ?? tpl?.price
+    const overridden = !isComp && priceNum !== null && usual !== undefined && priceNum !== usual
     if (overridden && (Number.isNaN(priceNum) || (priceNum as number) < 0)) { setError('Enter a valid price.'); return }
     if (overridden && !form.priceReason.trim()) { setError('Add a reason for the different price.'); return }
     setBusy(true)
@@ -111,6 +128,7 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
   }
 
   const tpl = templates.find(x => x.id === form.passTemplateId)
+  const usualPrice = mine?.price ?? tpl?.price ?? 0
 
   return (
     <div style={{
@@ -147,6 +165,27 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
             </select>
           </Field>
 
+          {tpl && form.paymentMethod !== '' && (
+            <div style={{ padding: '14px 16px', border: `1px solid ${color.border}`, borderRadius: radius.control, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 24, fontWeight: 600 }}><PriceTag value={mine ?? { price: tpl.price }} currency={tpl.currency} /></div>
+              {prices === 'failed' && <span role="alert" style={{ fontSize: 14, color: color.warnInk }}>Couldn&apos;t check this member&apos;s discounts. This is the normal price.</span>}
+              {known?.member_type_review && !!mine?.checks.length && (
+                <span style={{ fontSize: 14, color: color.warnInk }}>
+                  {known.member_type_review === 'missing' ? 'No member type set, so no discount applies. Set it under Edit details.' : "Set to Adult, but their date of birth doesn't match. Check it under Edit details."}
+                </span>
+              )}
+              {!!mine?.checks.length && (
+                <details style={{ fontSize: 14, color: color.ink2 }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Why this price?</summary>
+                  <div style={{ marginTop: 6 }}>Member type: {known?.member_type ? memberTypeLabel(known.member_type) : 'not set'}</div>
+                  <ol style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+                    {mine.checks.map((c, i) => <li key={i} style={{ fontWeight: c.used ? 600 : 400 }}>{c.name}: {c.note}</li>)}
+                  </ol>
+                </details>
+              )}
+            </div>
+          )}
+
           <Field label="Starts" htmlFor="issue-from" hint="Leave blank for today. Expiry comes from the pass type; to carry over a balance from another system, add the pass, then use Manage to set the credits left and dates.">
             <input id="issue-from" type="date" value={form.effectiveFrom} onChange={e => setForm(f => ({ ...f, effectiveFrom: e.target.value }))} style={controlStyle} />
           </Field>
@@ -159,7 +198,7 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
             {(() => {
               const m = form.paymentMethod
               const typed = form.price.trim() !== '' && !Number.isNaN(Number(form.price)) ? Number(form.price) : null
-              const shown = tpl ? formatMoney(typed ?? tpl.price, tpl.currency) : 'the pass price'
+              const shown = tpl ? formatMoney(typed ?? usualPrice, tpl.currency) : 'the pass price'
               const text = m === 'unpaid'
                 ? `They can book with it straight away. It shows as unpaid (${shown}) until you mark it paid or they pay by card from a payment reminder.`
                 : m === '' ? 'No payment is recorded.'
@@ -169,17 +208,17 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
           </div>
 
           {form.paymentMethod !== '' && can(permissions, 'pass.override_price') && (() => {
-            const differs = tpl !== undefined && form.price.trim() !== '' && Number(form.price) !== tpl.price
+            const differs = tpl !== undefined && form.price.trim() !== '' && Number(form.price) !== usualPrice
             return (
               <>
-                <Field label={`Price${tpl ? ` (usually ${formatMoney(tpl.price, tpl.currency)})` : ''}`} htmlFor="issue-price"
-                  hint="Change it for a one-off deal, e.g. a seniors offer. Leave blank for the usual price.">
-                  <input id="issue-price" type="number" inputMode="decimal" min="0" step="0.01" placeholder={tpl ? String(tpl.price) : ''}
+                <Field label={`Price${tpl ? ` (usually ${formatMoney(usualPrice, tpl.currency)})` : ''}`} htmlFor="issue-price"
+                  hint="Change it for a one-off deal. This replaces any discount. Leave blank for the usual price.">
+                  <input id="issue-price" type="number" inputMode="decimal" min="0" step="0.01" placeholder={tpl ? String(usualPrice) : ''}
                     value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} style={controlStyle} />
                 </Field>
                 {differs && (
                   <Field label="Reason for the different price" htmlFor="issue-price-reason">
-                    <input id="issue-price-reason" type="text" placeholder="e.g. Seniors offer, age 72" value={form.priceReason}
+                    <input id="issue-price-reason" type="text" placeholder="e.g. Injured, agreed with Sam" value={form.priceReason}
                       onChange={e => setForm(f => ({ ...f, priceReason: e.target.value }))} style={controlStyle} />
                   </Field>
                 )}
