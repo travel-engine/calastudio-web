@@ -45,4 +45,7 @@ const nextConfig: NextConfig = {
 export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
   widenClientFileUpload: true,
+  // We only report errors, so leave the performance tracing and debug logging code out of what
+  // every visitor downloads.
+  bundleSizeOptimizations: { excludeTracing: true, excludeDebugStatements: true },
 });

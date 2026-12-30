@@ -35,7 +35,7 @@ export default function RowBookButton({
 
   if (booked && !occurrence.is_cancelled) {
     return (
-      <span className={styles.rowSpots} style={{ whiteSpace: 'nowrap' }}>
+      <span className={styles.rowSpots} style={{ whiteSpace: 'nowrap', minWidth: 78, textAlign: 'center' }}>
         ✓ Booked
       </span>
     )

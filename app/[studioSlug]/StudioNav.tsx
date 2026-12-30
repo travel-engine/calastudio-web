@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -127,7 +128,8 @@ export default function StudioNav({ studioSlug, name, logoUrl, brandColor, layou
             style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}
           >
             {logoUrl ? (
-              <img src={logoUrl} alt={`${name} logo`} style={{ width: 30, height: 30, borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }} />
+              // Sized down for the bar: logos are uploaded at full size, often a few hundred KB.
+              <Image src={logoUrl} width={30} height={30} unoptimized={/\.svg($|\?)/i.test(logoUrl)} alt={`${name} logo`} style={{ width: 30, height: 30, borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }} />
             ) : null}
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
           </Link>
