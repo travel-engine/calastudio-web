@@ -1,11 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { studioPath } from '@/lib/seo'
 import {
-  HOLD_NOT_ALLOWED, MEMBERSHIP_STATUS, dateOnlyLabel, periodUnit,
+  HOLD_NOT_ALLOWED, MEMBERSHIP_STATUS, dateOnlyLabel, isLiveMembership, periodUnit,
   type CancelPreview, type HoldOptions, type MembershipHistoryEntry, type MyMembership,
 } from '@/lib/memberships'
 import { formatWhen } from '@/lib/dates'
@@ -109,20 +109,29 @@ export default function MyMemberships({ apiBase, token, timezone, onLoaded }: {
 
   if (!items || items.length === 0) return null
 
-  const live = (m: MyMembership) => m.status !== 'cancelled' && m.status !== 'expired'
+  const live = (m: MyMembership) => isLiveMembership(m.status)
+  // Current ones first; cancelled and ended ones stay below, like used up passes.
+  const sorted = [...items.filter(live), ...items.filter(m => !live(m))]
+  const firstEnded = sorted.findIndex(m => !live(m))
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
       <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 700, color: 'var(--ink)' }}>Memberships</h2>
       {error && <div role="alert" style={errorBox}>{error}</div>}
-      {items.map(m => {
+      {sorted.map((m, idx) => {
         const unit = periodUnit(m.period_type, m.period_rolling_value)
         const ending = !!m.cancel_at && live(m)
         const busy = busyId === m.id
         const panelKind = openPanel?.id === m.id ? openPanel.kind : null
         const canHold = !!m.hold_allowance && !m.hold && !ending && (m.status === 'active' || m.status === 'capped')
         return (
-          <div key={m.id} style={{ ...card, opacity: live(m) ? 1 : 0.75 }}>
+          <Fragment key={m.id}>
+          {idx === firstEnded && (
+            <div style={{ fontSize: '13px', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-label)', margin: idx ? '12px 0 0' : 0 }}>
+              Cancelled and ended
+            </div>
+          )}
+          <div style={{ ...card, opacity: live(m) ? 1 : 0.75 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '15px', color: 'var(--text-meta)', marginBottom: '4px' }}>
@@ -210,6 +219,7 @@ export default function MyMemberships({ apiBase, token, timezone, onLoaded }: {
             {/* Keyed on what can change here, so a cancel, undo or hold reloads the open list. */}
             {historyId === m.id && <History key={`${m.status}|${m.cancel_at}|${m.hold?.end_date}`} m={m} api={api} timezone={timezone} />}
           </div>
+          </Fragment>
         )
       })}
     </div>
