@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { isSessionExpiredByPolicy } from '@/lib/authRemember'
 import { studioPath } from '@/lib/seo'
 import { dateOnlyLabel, type MyMembership } from '@/lib/memberships'
+import { isAlreadyPaid, waitForPayment } from '@/lib/confirmPayment'
 import StripePaymentForm from '../../../../StripePaymentForm'
 import styles from '../../../../photofirst.module.css'
 
@@ -17,7 +18,7 @@ const money = (n: number, c: string) => {
 type Phase = 'loading' | 'signin' | 'nothing' | 'pay' | 'confirming' | 'done' | 'pending' | 'error'
 
 // GET …/members/me/memberships/{id}/pay returns the overdue charge as a PaymentIntent (404 = nothing owed).
-// After Stripe confirms, poll My memberships until the webhook has moved it out of past_due.
+// After payment, the API confirms it with Stripe and we poll My memberships until it's out of past_due.
 export default function MembershipPayClient({ studioSlug, orgId, membershipId, stripeAccountId }: {
   studioSlug: string
   orgId: string
@@ -29,7 +30,7 @@ export default function MembershipPayClient({ studioSlug, orgId, membershipId, s
   const [phase, setPhase] = useState<Phase>('loading')
   const [token, setToken] = useState('')
   const [membership, setMembership] = useState<MyMembership | null>(null)
-  const [charge, setCharge] = useState<{ client_secret: string; amount: number; currency: string } | null>(null)
+  const [charge, setCharge] = useState<{ payment_id: string; client_secret: string; amount: number; currency: string } | null>(null)
   const [error, setError] = useState('')
 
   const fetchMembership = useCallback(async (t: string) => {
@@ -50,6 +51,7 @@ export default function MembershipPayClient({ studioSlug, orgId, membershipId, s
       setMembership(m)
       if (res.status === 404) { setPhase('nothing'); return }
       const data = await res.json().catch(() => null)
+      if (isAlreadyPaid(res, data)) { setPhase('pending'); return }
       if (!res.ok) {
         setError(res.status === 409 ? "This studio can't take card payments right now." : data?.error ?? 'Could not load your payment. Please try again.')
         setPhase('error')
@@ -72,15 +74,20 @@ export default function MembershipPayClient({ studioSlug, orgId, membershipId, s
     })()
   }, [load])
 
-  // The webhook clears past_due a beat after Stripe confirms.
   const pollUntilPaid = async () => {
     setPhase('confirming')
-    for (let i = 0; i < 10; i++) {
-      await new Promise(r => setTimeout(r, 1500))
-      const m = await fetchMembership(token)
-      if (m && m.status !== 'past_due') { setMembership(m); setPhase('done'); return }
-    }
-    setPhase('pending')
+    const m = await waitForPayment({
+      paymentId: charge?.payment_id, what: 'membership renewal',
+      confirm: () => fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${orgId}/members/me/payments/${charge?.payment_id}/confirm`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      }),
+      look: async () => {
+        const mine = await fetchMembership(token)
+        return mine && mine.status !== 'past_due' ? mine : null
+      },
+    })
+    if (m) setMembership(m)
+    setPhase(m ? 'done' : 'pending')
   }
 
   const backLink = (

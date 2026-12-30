@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { isAlreadyPaid, waitForPayment } from '@/lib/confirmPayment'
 import StripePaymentForm from '../StripePaymentForm'
 import PriceTag, { type DiscountedPrice } from '@/app/components/PriceTag'
 import { formatMoney } from '@/lib/money'
@@ -67,7 +68,7 @@ export default function BookingGuests<B extends GuestBooking>({ booking, memberN
   const [mode, setMode] = useState<Mode>('idle')
   const [count, setCount] = useState(1)
   const [passId, setPassId] = useState('')
-  const [buying, setBuying] = useState<{ offer: GuestPassOffer; clientSecret: string; account: string } | null>(null)
+  const [buying, setBuying] = useState<{ offer: GuestPassOffer; clientSecret: string; paymentId: string; account: string } | null>(null)
   const [confirmIndex, setConfirmIndex] = useState<number | null>(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -127,26 +128,37 @@ export default function BookingGuests<B extends GuestBooking>({ booking, memberN
       ])
       const org = orgRes.ok ? await orgRes.json() : null
       const data = await res.json().catch(() => null)
+      if (isAlreadyPaid(res, data)) {
+        setNotice(data.status === 'paid'
+          ? `You've already paid for your ${offer.name} and it's ready to use. You can add your guest now.`
+          : `You've already paid for your ${offer.name}. It's on its way, then you can add your guest.`)
+        await onUpdated(booking)
+        return
+      }
       if (!res.ok || !data?.client_secret) { setError(data?.error ?? "Couldn't start the payment. Please try again."); return }
       if (!org?.stripe_account_id) { setError("Card payments aren't available right now. Please contact the studio."); return }
       // Remember the passes held now, so the one this payment issues can be told apart.
       if (existing?.ok) passesBefore.current = new Set((await existing.json()).map((p: { id: string }) => p.id))
-      setBuying({ offer, clientSecret: data.client_secret, account: org.stripe_account_id })
+      setBuying({ offer, clientSecret: data.client_secret, paymentId: data.payment_id, account: org.stripe_account_id })
     } catch {
       setError("Couldn't reach the server. Please try again.")
     } finally { setBusy('') }
   }
 
-  // After the card payment: wait for the webhook to issue the pass, then add the guest with it.
-  const afterPayment = async (offer: GuestPassOffer) => {
+  // After the card payment: wait for the pass to be issued, then add the guest with it.
+  const afterPayment = async (offer: GuestPassOffer, paymentId: string) => {
     setMode('issuing'); setBuying(null); reset()
-    for (let i = 0; i < 14; i++) {
-      await new Promise(r => setTimeout(r, 1500))
-      const r = await api('/members/me/passes').catch(() => null)
-      if (!r?.ok) continue
-      const list: { id: string; pass_template_id: string; status: string }[] = await r.json()
-      const fresh = list.find(p => p.pass_template_id === offer.pass_template_id && !passesBefore.current.has(p.id) && (p.status === 'active' || p.status === 'low'))
-      if (!fresh) continue
+    const fresh = await waitForPayment({
+      paymentId, what: 'pass', tries: 14,
+      confirm: () => api(`/members/me/payments/${paymentId}/confirm`, { method: 'POST' }),
+      look: async () => {
+        const r = await api('/members/me/passes')
+        if (!r.ok) return null
+        const list: { id: string; pass_template_id: string; status: string }[] = await r.json()
+        return list.find(p => p.pass_template_id === offer.pass_template_id && !passesBefore.current.has(p.id) && (p.status === 'active' || p.status === 'low'))
+      },
+    })
+    if (fresh) {
       const { ok, data } = await postGuests(1, fresh.id)
       setMode('idle')
       if (!ok) { setError(`Your ${offer.name} is ready, but the guest couldn't be added: ${ERRORS[data?.code] ?? data?.error ?? 'please try again.'}`); await onUpdated(booking); return }
@@ -155,7 +167,7 @@ export default function BookingGuests<B extends GuestBooking>({ booking, memberN
       return
     }
     setMode('idle')
-    setNotice("Payment received. Your pass is still being set up; it'll appear in My passes shortly, then you can add your guest.")
+    setNotice("Payment received. Your pass is on its way, so please don't pay again; it'll appear in My passes in a few minutes, then you can add your guest.")
   }
 
   const remove = async (i: number) => {
@@ -287,7 +299,7 @@ export default function BookingGuests<B extends GuestBooking>({ booking, memberN
                 {open && buying && (
                   <StripePaymentForm key={buying.clientSecret} clientSecret={buying.clientSecret} stripeAccountId={buying.account}
                     submitLabel={`Pay ${formatMoney(o.price, o.currency)} and add guest`}
-                    onSuccess={() => afterPayment(o)} onError={m => setError(m)} />
+                    onSuccess={() => afterPayment(o, buying.paymentId)} onError={m => setError(m)} />
                 )}
               </div>
             )
