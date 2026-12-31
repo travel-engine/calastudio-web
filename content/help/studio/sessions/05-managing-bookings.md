@@ -96,7 +96,7 @@ To refund someone who paid by card, open the payment from their member profile (
 
 Shown once a class is full and members start joining the queue from the booking page. Each row shows the member's name (plus email for Admin, Super teacher, and Teacher), whether they want to attend in person or online, how many guests they'd bring, their place in line, and their status.
 
-There's no manual action here — joining and leaving the waitlist is self-service from the member's own account, and promotion runs automatically when a spot frees up: one member at a time with a time-limited hold if it's well before the class, or a simultaneous first-come blast to everyone waiting if it's close to start time. A promoted member shows **Spot held** with the time their hold expires; if they don't claim it in time, the next person in line is offered it automatically. Right at the start of class there's a short window where a freed spot isn't offered to anyone — it's released as a walk-in instead.
+There's no manual action here — joining and leaving the waitlist is self-service from the member's own account, and promotion runs automatically when a spot frees up: one member at a time with a time-limited hold if it's well before the class, or a simultaneous first-come blast to everyone waiting if it's close to start time. A promoted member shows **Spot held** with the time their hold expires; if they don't claim it in time, the next person in line is offered it automatically. You choose how close to the class spots are still offered, under **Settings → Booking policy → Offer freed spots to the waitlist**. After that a freed spot is left for walk-ins and nobody is told. Adding places to a full class offers them to the waitlist straight away.
 
 ### Cancelled
 

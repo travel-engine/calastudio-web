@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
-import { useMemberSchedule } from '@/lib/store/memberSchedule'
+import { useMemberSchedule, type WaitlistPlace } from '@/lib/store/memberSchedule'
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL
 
@@ -45,7 +45,9 @@ export default function MemberScheduleLoader({
 
         const occurrences = await res.json()
         const byOccurrence: Record<string, { bookingId: string; status: string; canCancel: boolean }> = {}
+        const waitlistByOccurrence: Record<string, WaitlistPlace> = {}
         for (const o of occurrences) {
+          if (o.viewer_waitlist) waitlistByOccurrence[o.occurrence_id] = o.viewer_waitlist
           if (o.viewer_booking) {
             byOccurrence[o.occurrence_id] = {
               bookingId: o.viewer_booking.id,
@@ -55,7 +57,7 @@ export default function MemberScheduleLoader({
           }
         }
 
-        if (!cancelled) setContext({ orgId, accessToken: token, byOccurrence, registered: !!meRes?.ok })
+        if (!cancelled) setContext({ orgId, accessToken: token, byOccurrence, waitlistByOccurrence, registered: !!meRes?.ok })
       } catch {
         if (!cancelled) markLoaded()
       }
