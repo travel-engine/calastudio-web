@@ -31,6 +31,7 @@ Studio-wide defaults that every session uses unless it sets its own:
 - **Cancellation window (hours)** — members can cancel free of charge up to this many hours before a class
 - **Booking closes (hours before)** — members can't book a class starting sooner than this
 - **Book up to (days ahead)** — how far ahead members can book
+- **Offer freed spots to the waitlist** — how close to the class a freed spot is still offered to people waiting: anywhere from right up to the start to 3 hours before. After that nobody is told, and the spot is left for walk-ins. It starts at 30 minutes before. A member who is offered a spot can claim it even after **Booking closes**
 - **Late cancellations forfeit the pass credit** — whether a member who cancels after the window has closed loses the credit
 
 See **Sessions → Cancellation policy** for how these combine with a session's own settings.

@@ -16,7 +16,8 @@ const SHOW = 5
 const ALL = 'all'
 const ONLINE = 'online'
 
-type Listed = BookableOccurrence & { viewer_booking?: { id: string; status: string } | null }
+type Listed = BookableOccurrence & { viewer_booking?: { id: string; status: string } | null
+  viewer_waitlist?: { id: string; status: 'waiting' | 'promoted'; position: number } | null }
 
 export default function BookAClass({
   apiUrl, studioSlug, orgId, accessToken, brand, timeZone, onBooked, openOccurrenceId,
@@ -38,7 +39,7 @@ export default function BookAClass({
   const [payments, setPayments] = useState<{ stripeAccountId: string | null; paymentsEnabled: boolean }>({ stripeAccountId: null, paymentsEnabled: false })
   const [location, setLocation] = useState<string>(ALL)
   // Classes booked (or waitlisted) from this card since the listing loaded.
-  const [justBooked, setJustBooked] = useState<Record<string, 'booked' | 'waitlisted'>>({})
+  const [justBooked, setJustBooked] = useState<Record<string, 'booked' | 'waitlisted' | 'offered'>>({})
   const openOccurrence = useBookingFlow(s => s.openOccurrence)
 
   useEffect(() => {
@@ -93,7 +94,7 @@ export default function BookAClass({
 
   const upcoming = useMemo(() => {
     const now = Date.now()
-    return (list ?? []).filter(o => !o.is_cancelled && o.is_bookable !== false && new Date(o.starts_at).getTime() > now)
+    return (list ?? []).filter(o => !o.is_cancelled && (o.is_bookable !== false || o.viewer_waitlist) && new Date(o.starts_at).getTime() > now)
   }, [list])
 
   const locations = useMemo(() => {
@@ -126,6 +127,9 @@ export default function BookAClass({
     fontSize: '13px', fontWeight: 600, color: brand, border: `1px solid ${brand}`, borderRadius: '999px', padding: '4px 10px', whiteSpace: 'nowrap',
   }
 
+  // Upcoming lists their waitlist places, with Claim and Leave.
+  const waitlistHref = studioPath(studioSlug, '/account?tab=upcoming')
+
   return (
     <>
     <section aria-labelledby="book-a-class-heading" style={{ backgroundColor: 'var(--surface)', borderRadius: '12px', boxShadow: '0 1px 4px rgba(0,0,0,0.35)', overflow: 'hidden' }}>
@@ -150,7 +154,10 @@ export default function BookAClass({
       ) : shown.length === 0 ? (
         <p style={{ margin: 0, padding: '0 18px 16px', color: 'var(--text-meta)', fontSize: '15px' }}>No classes coming up{effective !== ALL ? ' here' : ''}.</p>
       ) : shown.map(o => {
-        const mine = justBooked[o.occurrence_id] ?? (o.viewer_booking?.status === 'confirmed' ? 'booked' : o.viewer_booking?.status === 'waitlisted' ? 'waitlisted' : null)
+        const mine = justBooked[o.occurrence_id]
+          ?? (o.viewer_booking?.status === 'confirmed' ? 'booked'
+            : o.viewer_waitlist?.status === 'promoted' ? 'offered'
+            : o.viewer_waitlist ? 'waitlisted' : null)
         const full = o.spots_remaining != null && o.spots_remaining <= 0
         const day = formatDayLabel(o.starts_at, timeZone)
         const when = `${day === 'Today' || day === 'Tomorrow' ? day : formatShortDate(o.starts_at, timeZone)}, ${formatClock(o.starts_at, timeZone)}`
@@ -165,7 +172,8 @@ export default function BookAClass({
               </div>
             </div>
             {mine === 'booked' ? <span style={chip}>Booked</span>
-              : mine === 'waitlisted' ? <span style={chip}>On waitlist</span>
+              : mine === 'offered' ? <Link href={waitlistHref} style={{ ...btn, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Claim spot</Link>
+              : mine === 'waitlisted' ? <Link href={waitlistHref} style={{ ...chip, minHeight: '40px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>On waitlist</Link>
               : <button type="button" style={full ? outline : btn} onClick={() => book(o)}>{full ? 'Join waitlist' : 'Book'}</button>}
           </div>
         )
