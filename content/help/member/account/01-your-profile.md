@@ -8,20 +8,35 @@ order: 1
 
 ## Update your details
 
-Go to **My profile** to update:
+Open the account menu (top right) and choose **Profile** to update:
 - Your name and phone number
 - Date of birth
+- Gender
 - Emergency contact name and phone
-- Person type (adult, child, senior, student)
+- Address
 
-## Person type
+Click **Save changes** when you're done.
 
-Your person type may affect your pricing at some studios. For example, a studio might offer a reduced rate for students or seniors. You can set your person type in your profile.
+Check your date of birth before you save it. Once saved, only your studio can change it.
+
+## Lower prices for seniors, students and others
+
+Some studios give a lower price on passes to children, seniors, students or concession card holders.
+
+- **Child and senior prices** follow your date of birth, so add it to your profile
+- **Student and concession card prices** are set by your studio. Show them your card and they'll update your account
+- **Loyalty discounts** go up by themselves as you attend more classes. Only classes you were checked in to count, along with any from before your studio moved to CalaStudio
+
+When a discount applies, the **Pricing** page shows your price, the normal price crossed out, and the name of the discount.
 
 ## Receipts
 
-Every card payment gets its own **Download receipt** button under your payment history — there's no single combined statement, but each purchase's receipt is available individually at any time.
+Every card payment has its own **Download receipt** button under **Orders** in your account.
 
-## Password, data export, and account deletion
+## Changing your password
 
-Changing your password, exporting your data, and deleting your account aren't self-service yet — contact your studio or CalaStudio support directly for any of these.
+Sign out, then click **Forgot password?** on the sign-in screen. We'll email you a secure link to set a new one.
+
+## Exporting or deleting your data
+
+You can't do these yourself yet. Contact your studio or CalaStudio support.

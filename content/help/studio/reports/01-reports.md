@@ -43,7 +43,17 @@ The dashboard home shows a **Revenue this week** tile (Monday to Sunday so far),
 | **Revenue** | Total revenue, drop-in, pass sales, membership sales, refunds and net, plus every transaction in the range with its member, product, method and status. When any classes or workshops were sold at an early bird or special price, a **Booking prices** section shows early bird, full-price and special-price totals |
 | **Attendance** | Classes, bookings, attended, no-shows, average fill and show-up rate, the fill chart, and class performance |
 | **Passes** | Active passes, passes sold, credits not yet used, passes expiring in the next 7 days, a table of pass types, and passes expiring in the next 30 days |
-| **Members** | Active and new members, growth by month, members by type, members to win back, top members by attendance and spend, and anyone on an old or unsigned waiver |
+| **Members** | Active and new members, growth by month, the attendance leaderboard and milestones (below), members by type, top members by spend, members to win back, and anyone on an old or unsigned waiver |
+
+## Attendance leaderboard and milestones
+
+On the **Members** tab:
+
+- **Attendance leaderboard:** who has attended the most classes, highest first, up to 50 members. Switch between **All time** and the date range you've chosen
+- **Coming up on a milestone:** members within 10 classes of 100, 200, 300 and so on. If they've booked far enough ahead, it shows the class where they'll reach it
+- **Recently reached:** members who passed a milestone in the last 30 days
+
+These count classes the member was **checked in** to, plus any from before CalaStudio.
 
 ## Exporting
 

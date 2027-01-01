@@ -8,11 +8,11 @@ order: 2
 
 ## How to cancel
 
-1. Go to **My bookings**
-2. Find the session you want to cancel
-3. Click **Cancel booking**
+1. Open your account on your studio's site
+2. On **Home**, find the class under **Your next classes** and tap **Cancel**. For a later class, tap **All bookings**, or open **Upcoming**
+3. If you're asked to confirm, tap **Yes, cancel**
 
-The cancel button is only shown if you're within the cancellation window. If it's not visible, the window has passed.
+If you're bringing guests, cancelling your booking cancels theirs too.
 
 ## Cancellation window
 

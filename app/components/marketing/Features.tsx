@@ -23,6 +23,21 @@ export default function Features() {
             <h3>Up and running tonight</h3>
             <p>Set up in under 30 minutes. Switching from another system? We&apos;ll move your students across for free.</p>
           </div>
+          <div className={styles.feature}>
+            <svg {...icon}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="m9 12 2 2 4-4" /></svg>
+            <h3>Full classes stay full</h3>
+            <p>When someone cancels, the next person on the waitlist is offered the spot by email or phone notification. You choose how close to class the offers stop.</p>
+          </div>
+          <div className={styles.feature}>
+            <svg {...icon}><path d="M19 5 5 19" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></svg>
+            <h3>Discounts that run themselves</h3>
+            <p>Set a lower pass price for seniors, students or concession card holders, and reward regulars as their class count grows. The right price shows every time.</p>
+          </div>
+          <div className={styles.feature}>
+            <svg {...icon}><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></svg>
+            <h3>On your students&apos; phones</h3>
+            <p>Students can add your studio to their home screen like an app, turn on class reminders and book their next class in a couple of taps. No app store needed.</p>
+          </div>
         </div>
       </div>
     </section>

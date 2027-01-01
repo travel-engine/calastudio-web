@@ -13,12 +13,16 @@ export default function PricingTransparency() {
         <div className={styles.priceCard}>
           <span className={styles.display} style={{ fontSize: 20 }}>Your pricing</span>
           <div className={styles.priceRule}>
-            <div><strong>Loyal member discount</strong><small>You&apos;ve been coming for over a year</small></div>
-            <strong style={{ color: 'var(--brand)' }}>−15%</strong>
+            <div><strong>Senior discount</strong><small>10% off class passes</small></div>
+            <strong style={{ color: 'var(--brand)' }}>−10%</strong>
+          </div>
+          <div className={styles.priceRule}>
+            <div><strong>Loyalty discount</strong><small>300 classes: 1% off for every 100</small></div>
+            <strong style={{ color: 'var(--brand)' }}>−3%</strong>
           </div>
           <div className={styles.priceTotal}>
-            <span style={{ color: 'var(--ink-2)' }}>Your drop-in price</span>
-            <span><span className={styles.was}><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>Was </span>$25.00</span><span className={styles.now}>$21.25</span></span>
+            <span style={{ color: 'var(--ink-2)' }}>Your 10-class pass</span>
+            <span><span className={styles.was}><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>Was </span>$200.00</span><span className={styles.now}>$174.00</span></span>
           </div>
         </div>
       </div>

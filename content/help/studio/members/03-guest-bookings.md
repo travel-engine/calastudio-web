@@ -55,7 +55,7 @@ Your studio default is 1 guest. Tuesday's class is set to 2 guests. A member wit
 ## How members add guests
 
 - **When booking:** they choose how many guests they're bringing before confirming. The choice is limited to the spots actually left
-- **Later:** from **My account → My bookings**, they tap **+ Add a guest** on an upcoming booking
+- **Later:** from **Home** or **Upcoming** in their account, they tap **+ Add a guest** on an upcoming booking
 
 Guests are paid from the member's passes. They can pay with any of their passes that allows guests, choosing which if they have more than one. If none of their passes can pay for another guest, they can buy one right there, and the guest is added once the payment goes through.
 
@@ -69,5 +69,5 @@ Anyone not checked in once the class is over counts as a **no-show**, member or 
 
 Admins and Super teachers can also:
 
-- **Add guest:** add a guest to a member's booking, paid from one of their passes
+- **Add guest:** add a guest to a member's booking, paid from one of their passes. If none of their passes can pay, you're offered **Add a pass** first
 - **Cancel** a single guest, without touching the member's own booking. Any credit used for that guest goes back in full
