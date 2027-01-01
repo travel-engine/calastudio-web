@@ -1,0 +1,55 @@
+/* Movement for scenesExtra.tsx. */
+
+.puppyRun { animation: puppyRun 9s linear both; }
+.puppyHop { animation: puppyHop 9s ease-in-out both; }
+.puppyTurn { animation: puppyTurn 9s linear both; }
+.puppyBow { animation: puppyBow 9s ease-in-out both; }
+.puppyReach { animation: puppyReach 9s ease-in-out both; }
+.puppyHead { animation: puppyHead 9s ease-in-out both; }
+.puppyStepA { animation: puppyStep 0.14s ease-in-out 14 alternate, puppyStep 0.12s ease-in-out 3.78s 14 alternate; }
+.puppyStepB { animation: puppyStep 0.14s ease-in-out 14 alternate-reverse, puppyStep 0.12s ease-in-out 3.78s 14 alternate-reverse; }
+.puppyTail { animation: puppyWag 0.11s ease-in-out 2s 10 alternate, puppyWag 0.13s ease-in-out 7.6s 10 alternate; }
+.puppyEar { animation: puppyEar 0.28s ease-in-out 7 alternate, puppyEar 0.24s ease-in-out 3.78s 8 alternate; }
+.puppyBallX { animation: puppyBallX 9s linear both; }
+.puppyBallY { animation: puppyBallY 9s both; }
+.puppyBallSpin { animation: puppyBallSpin 9s linear both; }
+
+/* Runs in, waits, pounces, then stays put. */
+@keyframes puppyRun { 0% { transform: translateX(215px); } 22%, 33% { transform: translateX(34px); } 39%, 100% { transform: translateX(0); } }
+@keyframes puppyHop {
+  0%, 6%, 12%, 18%, 23%, 33%, 39%, 42%, 48%, 54%, 60%, 100% { transform: translateY(0); }
+  3%, 9%, 15%, 20% { transform: translateY(-7px); }
+  36% { transform: translateY(-20px); }
+  45%, 51%, 57% { transform: translateY(-4px); }
+}
+/* Chasing its tail: the same puppy seen from one side, then the other. */
+@keyframes puppyTurn {
+  0%, 42% { transform: translateX(0) scaleX(1); }
+  46%, 47% { transform: translateX(-24px) scaleX(-1); }
+  51%, 52% { transform: translateX(0) scaleX(1); }
+  55%, 56% { transform: translateX(-24px) scaleX(-1); }
+  60%, 100% { transform: translateX(0) scaleX(1); }
+}
+@keyframes puppyBow { 0%, 22% { transform: rotate(0); } 26%, 32% { transform: rotate(-24deg); } 35% { transform: rotate(14deg); } 39%, 64% { transform: rotate(0); } 78%, 100% { transform: rotate(-33deg); } }
+@keyframes puppyReach { 0%, 22% { transform: rotate(0) scale(1, 1); } 26%, 32% { transform: rotate(78deg) scale(1, 1); } 35% { transform: rotate(50deg) scale(1, 1); } 39%, 64% { transform: rotate(0) scale(1, 1); } 78%, 100% { transform: rotate(115deg) scale(1, 1.35); } }
+@keyframes puppyHead {
+  0%, 22% { transform: rotate(0) translate(-5px, -9px); }
+  26%, 32% { transform: rotate(24deg) translate(-6px, -6px); }
+  35% { transform: rotate(-14deg) translate(-5px, -9px); }
+  39%, 64% { transform: rotate(0) translate(-5px, -9px); }
+  78%, 100% { transform: rotate(33deg) translate(-5px, 0); }
+}
+@keyframes puppyStep { from { transform: rotate(-26deg); } to { transform: rotate(26deg); } }
+@keyframes puppyWag { from { transform: rotate(-24deg); } to { transform: rotate(28deg); } }
+@keyframes puppyEar { from { transform: rotate(0); } to { transform: rotate(-38deg); } }
+/* In ahead of the puppy, knocked away by the pounce, and back once it's settled. */
+@keyframes puppyBallX { 0% { transform: translateX(170px); } 20%, 37% { transform: translateX(-38px); } 50%, 76% { transform: translateX(-200px); } 90%, 100% { transform: translateX(-54px); } }
+@keyframes puppyBallY {
+  0%, 7%, 14%, 20%, 37%, 44%, 50%, 100% { transform: translateY(0); animation-timing-function: ease-out; }
+  3.5% { transform: translateY(-34px); animation-timing-function: ease-in; }
+  10.5% { transform: translateY(-22px); animation-timing-function: ease-in; }
+  17% { transform: translateY(-10px); animation-timing-function: ease-in; }
+  40.5% { transform: translateY(-26px); animation-timing-function: ease-in; }
+  47% { transform: translateY(-12px); animation-timing-function: ease-in; }
+}
+@keyframes puppyBallSpin { 0% { transform: rotate(1080deg); } 20%, 37% { transform: rotate(0); } 50%, 76% { transform: rotate(-1080deg); } 90%, 100% { transform: rotate(0); } }
