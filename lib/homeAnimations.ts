@@ -44,6 +44,7 @@ const DAILY = [
   { id: 'mat', label: 'Runaway mat' },
   { id: 'savasana', label: 'Savasana snooze' },
   { id: 'sun', label: 'Sun salutation' },
+  { id: 'puppy', label: 'Playful puppy, puppy pose' },
 ] as const
 /** Takes over from the day's animation on one day in 50, for everyone. */
 const RARE = { id: 'zen', label: 'Too much zen' } as const

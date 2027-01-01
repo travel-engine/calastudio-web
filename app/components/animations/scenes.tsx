@@ -5,6 +5,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { AnimationId } from '@/lib/homeAnimations'
 import s from './animations.module.css'
+import { EXTRA } from './scenesExtra'
 import { FLOW } from './scenesFlow'
 import { TWELVE } from './scenesTwelve'
 
@@ -463,4 +464,5 @@ export const SCENES: Record<AnimationId, ReactNode> = {
   crowToHeadstand, chair, plank, phone, cobra, frog, banana, penguin, elephant, nodding, warriors, bows, wheel, inchworm,
   ...TWELVE,
   ...FLOW,
+  ...EXTRA,
 }
