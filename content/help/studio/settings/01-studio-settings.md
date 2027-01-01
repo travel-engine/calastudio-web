@@ -80,6 +80,18 @@ Getting too many? Turn off new sign-ups and purchases first. Both also appear in
 
 Click **Save** on the card after changing a switch.
 
+## Member Home animations
+
+Small yoga animations under the greeting on each member's Home page, like a dog doing downward dog or a headstand that doesn't quite work out. Tap any of them in the card to see it.
+
+- There's a new one each day, and **everyone sees the same one**, so it's something to chat about before class. It takes more than five weeks to get through them all. A few poses named after legends have a one-line story underneath.
+- It plays by itself the first time a member opens Home that day, then stays there for them to tap and play again. The sun salutation and the dancer keep going until they’re tapped.
+- **Every 100 classes**, a member gets their own instead: the headstand finally holds, with confetti.
+- None play while the Christmas or New Year greeting is showing.
+- If a member's phone is set to reduce motion, they see a still picture instead.
+
+They're switched on to start with. To stop them, turn off **Show animations to members** and click **Save**.
+
 ## Liability waiver
 
 Your studio's own waiver, separate from CalaStudio's platform terms.
