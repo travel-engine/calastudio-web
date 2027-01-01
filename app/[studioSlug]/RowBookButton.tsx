@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { studioPath } from '@/lib/seo'
 import { useBookingFlow, type BookableOccurrence } from '@/lib/store/bookingFlow'
 import { useMemberSchedule, useKnownMemberAuth } from '@/lib/store/memberSchedule'
 import styles from './photofirst.module.css'
@@ -24,6 +26,7 @@ export default function RowBookButton({
 }) {
   const openOccurrence = useBookingFlow(s => s.openOccurrence)
   const booked = useMemberSchedule(s => s.byOccurrence[occurrence.occurrence_id])
+  const waitlisted = useMemberSchedule(s => s.waitlistByOccurrence[occurrence.occurrence_id])
   const loaded = useMemberSchedule(s => s.loaded)
   const auth = useKnownMemberAuth()
   const [gaveUp, setGaveUp] = useState(false)
@@ -38,6 +41,18 @@ export default function RowBookButton({
       <span className={styles.rowSpots} style={{ whiteSpace: 'nowrap', minWidth: 78, textAlign: 'center' }}>
         ✓ Booked
       </span>
+    )
+  }
+
+  // Already on the waitlist: say so (or offer the claim), linking to where they can claim or leave it.
+  if (waitlisted && !occurrence.is_cancelled) {
+    const offered = waitlisted.status === 'promoted'
+    return (
+      <Link href={studioPath(studioSlug, '/account?tab=upcoming')}
+        className={`${styles.rowBtn} ${offered ? '' : styles.rowBtnWaitlist}`}
+        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
+        {offered ? 'Claim spot' : 'On waitlist'}
+      </Link>
     )
   }
 

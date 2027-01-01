@@ -37,7 +37,7 @@ type MemberOffer = DiscountedPrice & { eligible: boolean | null; ineligible_reas
 // who already sees their own prices.
 interface DiscountHint {
   prompt: 'sign_in' | 'set_type' | null
-  discounts: (Pick<MemberDiscount, 'name' | 'result_type' | 'amount'> & { all_passes: boolean })[]
+  discounts: (Pick<MemberDiscount, 'name' | 'result_type' | 'amount' | 'every_sessions' | 'max_amount'> & { all_passes: boolean })[]
 }
 
 const INELIGIBLE: Record<string, string> = {
@@ -203,7 +203,7 @@ export default function PricingList({
       {hint?.prompt && hint.discounts.length > 0 && (
         <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.55, color: 'var(--text-body)' }}>
           <strong style={{ color: 'var(--ink)' }}>
-            {hint.discounts.map(d => `${d.name}: ${discountResult(d, currency, money)}${d.all_passes ? '' : d.result_type === 'fixed_price' ? ' for selected passes' : ' selected passes'}`).join(' · ')}.
+            {hint.discounts.map(d => `${d.name}: ${discountResult(d, currency, money)}${d.all_passes ? '' : d.result_type === 'fixed_price' || d.every_sessions ? ' for selected passes' : ' selected passes'}`).join(' · ')}.
           </strong>{' '}
           {hint.prompt === 'sign_in'
             ? <><Link href={studioPath(studioSlug, '/account')} style={{ textDecoration: 'underline' }}>Sign in</Link> to see your price.</>

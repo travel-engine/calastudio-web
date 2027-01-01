@@ -11,13 +11,14 @@ import ui from '@/app/components/admin/admin.module.css'
 import styles from '@/app/dashboard/dashboard.module.css'
 import { getOrgContext } from '@/lib/orgContext'
 import { canManageDiscounts, canViewDiscounts } from '@/lib/roles'
-import { discountWho, discountResult, type MemberDiscount } from '@/lib/discounts'
+import { discountWho, discountResult, type DiscountSettings, type MemberDiscount } from '@/lib/discounts'
 import { formatMoney } from '@/lib/money'
 import { color, space } from '@/lib/ui/tokens'
 import DiscountModal from './DiscountModal'
+import CombineCard from './CombineCard'
 
-// Revenue → Discounts: the one place member discounts are set (spec 05 §5.5). The API checks them
-// from the top and uses the first that fits; this page only edits the list.
+// Revenue → Discounts: the one place member discounts are set (spec 05 §5.5). The API decides
+// which one a member gets; this page only edits the list and how discounts combine.
 
 interface Pass { id: string; name: string }
 
@@ -28,6 +29,8 @@ export default function DiscountsPage() {
   const [discounts, setDiscounts] = useState<MemberDiscount[]>([])
   const [passes, setPasses] = useState<Pass[]>([])
   const [rounding, setRounding] = useState<{ step: number; mode: string } | null>(null)
+  // Null = the API doesn't have the setting yet: first in the list wins.
+  const [settings, setSettings] = useState<DiscountSettings | null>(null)
   const [untyped, setUntyped] = useState(0)
   const [editing, setEditing] = useState<MemberDiscount | 'new' | null>(null)
   const [deleting, setDeleting] = useState<MemberDiscount | null>(null)
@@ -48,13 +51,14 @@ export default function DiscountsPage() {
       if (!canViewDiscounts(c.roles)) { setLoading(false); return }
       const get = (path: string) => fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/organisations/${c.org.id}${path}`, { headers: { Authorization: `Bearer ${c.token}` } })
         .then(r => (r.ok ? r.json() : null)).catch(() => null)
-      const [list, tpl, members, org] = await Promise.all([
-        get('/discounts'), get('/pass-templates'), get('/members'), canManageDiscounts(c.roles) ? get('') : null,
+      const [list, tpl, members, org, combine] = await Promise.all([
+        get('/discounts'), get('/pass-templates'), get('/members'), canManageDiscounts(c.roles) ? get('') : null, get('/discounts/settings'),
       ])
       if (list) setDiscounts(list); else setError("Couldn't load your discounts. Please refresh the page.")
       setPasses((tpl ?? []).map((p: Pass) => ({ id: p.id, name: p.name })))
       setUntyped((members ?? []).filter((m: { member_type_review?: string | null }) => m.member_type_review).length)
       if (org?.discount_rounding_step != null) setRounding({ step: org.discount_rounding_step, mode: org.discount_rounding_mode })
+      if (combine) setSettings(combine)
       setLoading(false)
     }
     load()
@@ -89,6 +93,8 @@ export default function DiscountsPage() {
   const roles = ctx?.roles ?? []
   const canEdit = canManageDiscounts(roles)
   const currency = ctx?.currency ?? 'AUD'
+  // Only then does the order decide anything.
+  const ordered = !settings || settings.combine === 'first'
   const passNames = (d: MemberDiscount) => {
     if (!d.pass_template_ids) return 'All passes'
     const names = passes.filter(p => d.pass_template_ids!.includes(p.id)).map(p => p.name)
@@ -109,19 +115,23 @@ export default function DiscountsPage() {
             {discounts.length === 0 ? (
               <Card>
                 <EmptyState icon={<BadgePercent size={22} strokeWidth={1.8} />}
-                  message="Give seniors, students or children a lower price on passes. They see it online, and staff see it when they add a pass."
+                  message="Give seniors, students, children or loyal members a lower price on passes. They see it online, and staff see it when they add a pass."
                   action={canEdit ? <Button variant="primary" onClick={() => setEditing('new')}>Create a discount</Button> : undefined} />
               </Card>
             ) : (
               <>
-                <p style={{ margin: 0, fontSize: 15, color: color.ink2 }}>
-                  Checked from the top. A member gets the first discount that fits, and discounts never add together.
-                </p>
-                <Card style={{ overflow: 'hidden' }} aria-label="Discounts in order">
+                {settings ? (
+                  <CombineCard settings={settings} canEdit={canEdit} api={api} onSaved={async s => { setSettings(s); await reload() }} />
+                ) : (
+                  <p style={{ margin: 0, fontSize: 15, color: color.ink2 }}>
+                    Checked from the top. A member gets the first discount that fits, and discounts never add together.
+                  </p>
+                )}
+                <Card style={{ overflow: 'hidden' }} aria-label={ordered ? 'Discounts in order' : 'Discounts'}>
                   <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                     {discounts.map((d, i) => (
                       <li key={d.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '14px 20px', borderTop: i ? `1px solid ${color.divider}` : 'none' }}>
-                        <span aria-hidden style={{ width: 20, fontSize: 15, fontWeight: 600, color: color.muted }}>{i + 1}</span>
+                        {ordered && <span aria-hidden style={{ width: 20, fontSize: 15, fontWeight: 600, color: color.muted }}>{i + 1}</span>}
                         <div style={{ flex: '1 1 260px', minWidth: 0, opacity: d.is_active ? 1 : 0.6 }}>
                           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{d.name}</h2>
@@ -138,7 +148,7 @@ export default function DiscountsPage() {
                           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                             <Toggle checked={d.is_active} disabled={busy} ariaLabel={`${d.name} is on`}
                               onChange={on => change(`/discounts/${d.id}`, { method: 'PUT', body: JSON.stringify({ ...d, is_active: on }) })} />
-                            {discounts.length > 1 && ([[-1, 'up', ArrowUp], [1, 'down', ArrowDown]] as const).map(([by, dir, Icon]) => (
+                            {ordered && discounts.length > 1 && ([[-1, 'up', ArrowUp], [1, 'down', ArrowDown]] as const).map(([by, dir, Icon]) => (
                               <button key={dir} type="button" aria-label={`Move ${d.name} ${dir}`} onClick={() => move(i, by)}
                                 disabled={busy || i + by < 0 || i + by >= discounts.length} className={`${ui.button} ${ui.focusable}`}
                                 style={{ ...buttonStyle('secondary', 'sm'), width: 36, padding: 0, opacity: i + by < 0 || i + by >= discounts.length ? 0.4 : 1 }}>

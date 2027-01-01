@@ -16,6 +16,7 @@ import CalendarLinks from '../CalendarLinks'
 import MyMemberships from './MyMemberships'
 import InstallAppPrompt from '../InstallAppPrompt'
 import { studioPath } from '@/lib/seo'
+import { useBookingFlow } from '@/lib/store/bookingFlow'
 import PasswordInput from '@/app/components/PasswordInput'
 import SocialSignIn from '@/app/components/SocialSignIn'
 import UnpaidPassPay from './UnpaidPassPay'
@@ -475,6 +476,19 @@ function MemberAccountContent() {
   }, [apiUrl, studioSlug, waiverInfo])
 
   // Once orgId is known, load studio branding + all portal data
+  // Booked, or joined a waitlist, from Home's drawer: reload both, so Upcoming shows it at once.
+  const drawerBookingId = useBookingFlow(s => s.confirmedBooking?.id)
+  const drawerWaitlistId = useBookingFlow(s => s.joinedWaitlistEntry?.id)
+  useEffect(() => {
+    if (!orgId || (!drawerBookingId && !drawerWaitlistId)) return
+    void Promise.all([authedFetch('/members/me/bookings'), authedFetch('/members/me/waitlist')])
+      .then(async ([bk, wl]) => {
+        if (bk.ok) setBookings(await bk.json())
+        if (wl.ok) setWaitlist(await wl.json())
+      })
+      .catch(() => { /* the lists catch up on the next load */ })
+  }, [drawerBookingId, drawerWaitlistId, orgId, authedFetch])
+
   useEffect(() => {
     if (!orgId) return
     const loadAll = async () => {
