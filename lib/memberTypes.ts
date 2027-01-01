@@ -1,9 +1,10 @@
-// Member type (adult / child / senior / student). The API decides which type applies: one set by
+// Member type (adult / child / senior / student / concession). The API decides which type applies: one set by
 // staff wins, otherwise it follows the date of birth and the studio's ages in Settings.
 
 export const MEMBER_TYPES = [
   { value: 'adult', label: 'Adult' }, { value: 'senior', label: 'Senior' },
   { value: 'student', label: 'Student' }, { value: 'child', label: 'Child' },
+  { value: 'concession', label: 'Concession card holder' },
 ]
 
 export const memberTypeLabel = (type: string) => MEMBER_TYPES.find(t => t.value === type)?.label ?? type

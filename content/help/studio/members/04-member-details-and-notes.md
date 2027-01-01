@@ -18,7 +18,7 @@ Click a member to see their passes, memberships, orders, upcoming bookings, deta
 
 ## Editing details
 
-Click **Edit details** to change a member's name, phone, date of birth, emergency contact, address, person type (adult, senior, student, child) and gender. Leading and trailing spaces are removed automatically.
+Click **Edit details** to change a member's name, phone, date of birth, emergency contact, address, person type (adult, senior, student, child, concession card holder) and gender. Leading and trailing spaces are removed automatically.
 
 Two things you can't change here:
 
