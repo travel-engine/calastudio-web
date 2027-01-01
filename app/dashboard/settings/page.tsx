@@ -15,6 +15,8 @@ import WidgetTab from './WidgetTab'
 import type { ThemeKey } from '@/lib/studioTheme'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
 import { appReminderOptions } from '@/lib/appReminder'
+import { ANIMATIONS } from '@/lib/homeAnimations'
+import YogaAnimation from '@/app/components/animations/YogaAnimation'
 import { Button, Chip, Modal, alertStyle, PageHeader, Toggle, buttonStyle, cardStyle, controlStyle, smallCapsStyle } from '@/app/components/admin'
 import ui from '@/app/components/admin/admin.module.css'
 import styles from '@/app/dashboard/dashboard.module.css'
@@ -133,6 +135,8 @@ type FormState = {
   // Emails to the studio's own address when a member does something (spec 07 §7.3, studio-facing).
   notifyMemberRegistered: boolean; notifyPassPurchased: boolean; notifyBookingCreated: boolean; notifyBookingCancelled: boolean
   // Push notifications to members' phones (spec 07 §7.10). null = the API doesn't have them yet.
+  // null = the API doesn't have this setting yet, so its card is hidden.
+  homeAnimations: boolean | null
   memberPushEnabled: boolean | null; lockInPromptsEnabled: boolean | null; pushReminderMinutes: string
 }
 type Key = keyof FormState
@@ -155,7 +159,7 @@ const EMPTY_FORM: FormState = {
   roundingStep: '0.01', roundingMode: 'nearest',
   passExpiryDays: null,
   notifyMemberRegistered: true, notifyPassPurchased: true, notifyBookingCreated: true, notifyBookingCancelled: true,
-  memberPushEnabled: null, lockInPromptsEnabled: null, pushReminderMinutes: '120',
+  homeAnimations: null, memberPushEnabled: null, lockInPromptsEnabled: null, pushReminderMinutes: '120',
 }
 
 // Which fields each card saves. Every save still sends the whole organisation (see saveSection).
@@ -167,6 +171,7 @@ const SECTION_KEYS = {
   memberTypes: ['childUnder', 'seniorFrom'],
   rounding: ['roundingStep', 'roundingMode'],
   reminders: ['passExpiryDays'],
+  animations: ['homeAnimations'],
   push: ['memberPushEnabled', 'lockInPromptsEnabled', 'pushReminderMinutes'],
   notifications: ['notifyMemberRegistered', 'notifyPassPurchased', 'notifyBookingCreated', 'notifyBookingCancelled'],
   waiver: ['liabilityWaiverRequired'],
@@ -244,6 +249,7 @@ function orgBody(f: FormState) {
     ...(f.memberPushEnabled !== null
       ? { member_push_enabled: f.memberPushEnabled, push_reminder_minutes: Number.isNaN(parseInt(f.pushReminderMinutes, 10)) ? 120 : parseInt(f.pushReminderMinutes, 10) }
       : {}),
+    ...(f.homeAnimations !== null ? { home_animations_enabled: f.homeAnimations } : {}),
     ...(f.lockInPromptsEnabled !== null ? { lock_in_prompts_enabled: f.lockInPromptsEnabled } : {}),
   }
 }
@@ -260,6 +266,7 @@ const STUDIO_SECTIONS: { id: string; label: string }[] = [
   { id: 'memberTypes', label: 'Member types' },
   { id: 'rounding', label: 'Discount rounding' },
   { id: 'reminders', label: 'Pass reminders' },
+  { id: 'animations', label: 'Member Home animations' },
   { id: 'push', label: 'Member notifications' },
   { id: 'notifications', label: 'Emails to you' },
   { id: 'waiver', label: 'Liability waiver' },
@@ -481,6 +488,7 @@ function SettingsPageContent() {
         passExpiryDays: Array.isArray(org.pass_expiry_reminder_days)
           ? [0, 1, 2].map(i => (org.pass_expiry_reminder_days[i] != null ? String(org.pass_expiry_reminder_days[i]) : ''))
           : null,
+        homeAnimations: typeof org.home_animations_enabled === 'boolean' ? org.home_animations_enabled : null,
         memberPushEnabled: typeof org.member_push_enabled === 'boolean' ? org.member_push_enabled : null,
         lockInPromptsEnabled: typeof org.lock_in_prompts_enabled === 'boolean' ? org.lock_in_prompts_enabled : null,
         pushReminderMinutes: String(org.push_reminder_minutes ?? 120),
@@ -1146,6 +1154,25 @@ function SettingsPageContent() {
                       </div>
                     </>
                   ), 'reminders')}
+
+                  {form.homeAnimations !== null && sectionCard('animations', 'Member Home animations', 'A small, cheeky yoga animation under the greeting on the member’s Home page. There’s a new one each day, and everyone sees the same one, so it’s something to chat about before class.', (
+                    <>
+                      <Toggle checked={!!form.homeAnimations} onChange={v => update('homeAnimations', v)}
+                        label="Show animations to members" />
+                      <div>
+                        <p style={{ margin: '0 0 10px', fontSize: 14, color: color.muted }}>Tap one to play it.</p>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
+                          {ANIMATIONS.map(a => (
+                            <div key={a.id} style={{ border: `1px solid ${color.border}`, borderRadius: radius.control, padding: '8px 8px 10px', textAlign: 'center' }}>
+                              <YogaAnimation id={a.id} label={`Play ${a.label}`} tint={savedForm.brandColor} />
+                              <span style={{ fontSize: 13, color: color.ink2 }}>{a.label}</span>
+                              {'story' in a && <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: color.muted, lineHeight: 1.35 }}>{a.story}</span>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  ), 'animations')}
 
                   {form.memberPushEnabled !== null && sectionCard('push', 'Member notifications', 'Notifications on members’ phones, for members who turn them on in the studio app. Emails are still sent as well.', (
                     <>

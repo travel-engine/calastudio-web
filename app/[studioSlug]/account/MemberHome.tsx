@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
 import {
   AlertTriangle, CalendarCheck, CalendarX, ChevronDown, CreditCard, MapPin, RotateCcw, UserPlus,
 } from 'lucide-react'
@@ -15,7 +16,11 @@ import { studioPath } from '@/lib/seo'
 import { formatMoney as money } from '@/lib/money'
 import BookAClass from './BookAClass'
 import LockInCard from './LockInCard'
+import { storyOf, todaysAnimation, type HomeAnimation } from '@/lib/homeAnimations'
 import FestiveGreeting, { festiveSeason } from './FestiveGreeting'
+
+// Loaded after the page itself, and only when the studio has animations on.
+const YogaAnimation = dynamic(() => import('@/app/components/animations/YogaAnimation'), { ssr: false })
 
 // ── Types (GET /api/organisations/{orgId}/members/me/home) ──────────────────────────────────
 interface AttentionItem {
@@ -103,6 +108,8 @@ export interface MemberHomeData {
   /** No longer shown (Home lists the schedule instead); optional until the API drops it. */
   book_again?: { items: BookAgainItem[]; all_usual_booked: boolean }
   activity: ActivityItem[]
+  /** The studio's switch for the yoga animations; absent on an older API (then none play). */
+  animations_enabled?: boolean
 }
 
 type Tab = 'upcoming' | 'past' | 'passes' | 'payments'
@@ -209,6 +216,7 @@ export default function MemberHome({
   const [open, setOpen] = useState<Record<string, boolean>>({})
   // The greeting depends on the clock, so it's worked out after mount (no hydration mismatch).
   const [hello, setHello] = useState<string | null>(null)
+  const [animation, setAnimation] = useState<HomeAnimation | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -216,13 +224,20 @@ export default function MemberHome({
     try {
       const res = await api('/members/me/home')
       if (!res.ok) throw new Error(String(res.status))
-      setHome(await res.json())
+      const data: MemberHomeData = await res.json()
+      // Chosen with the data, so its space is there from the first paint and nothing jumps.
+      if (data.animations_enabled && !festiveSeason(data.timezone)) {
+        const today = todaysAnimation({ orgId, attendedTotal: data.stats.attended_total, timeZone: data.timezone })
+        // A reload of the same page doesn't interrupt the one that's playing.
+        setAnimation(shown => (shown?.id === today.id ? shown : today))
+      }
+      setHome(data)
     } catch {
       setFailed(true)
     } finally {
       setLoading(false)
     }
-  }, [api])
+  }, [api, orgId])
   useEffect(() => { load() }, [load, refreshKey])
 
   const tz = home?.timezone ?? timeZone
@@ -296,6 +311,22 @@ export default function MemberHome({
           </div>
         )}
       </div>
+
+      {animation && (
+        <div style={{ maxWidth: '400px', width: '100%', margin: '-4px auto 0' }}>
+          <div style={{ aspectRatio: '340 / 84' }}>
+            <YogaAnimation key={animation.id} id={animation.id} label="Play today's animation" autoPlay={animation.play} tint={brand} />
+          </div>
+          {storyOf(animation.id) && (
+            <p style={{ margin: '4px 0 0', textAlign: 'center', fontSize: '13px', lineHeight: 1.4, color: 'var(--text-meta)' }}>{storyOf(animation.id)}</p>
+          )}
+          {animation.id === 'milestone' && (
+            <p style={{ margin: '4px 0 0', textAlign: 'center', fontSize: '16px', fontWeight: 700, color: 'var(--ink)' }}>
+              {Math.floor(home.stats.attended_total / 100) * 100} classes! Nailed it.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Needs your attention (only when there's something to do) */}
       {home.attention.length > 0 && (
