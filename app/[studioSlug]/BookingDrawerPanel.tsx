@@ -160,6 +160,7 @@ export default function BookingDrawerPanel() {
   const [memberName, setMemberName] = useState('')
 
   const [waitlistBusy, setWaitlistBusy] = useState(false)
+  const autoBookUntil = bookingOptions?.waitlist_auto_book_until ?? null
   const [waitlistError, setWaitlistError] = useState('')
 
   const [dropInSecret, setDropInSecret] = useState<string | null>(null)
@@ -1216,7 +1217,7 @@ export default function BookingDrawerPanel() {
               <p className={styles.drawerText}>
                 {waitlistPlace.status === 'promoted'
                   ? <>Claim it from your account before the offer runs out.</>
-                  : <>You&apos;re #{waitlistPlace.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}. We&apos;ll email you if a place opens.</>}
+                  : <>You&apos;re #{waitlistPlace.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}. {autoBookUntil ? <>If your turn comes up, we&apos;ll book you in and let you know.</> : <>We&apos;ll email you if a place opens.</>}</>}
               </p>
               <a href={`${accountHref}?tab=upcoming`} className={styles.blockBtn} style={{ display: 'block', textAlign: 'center' }}>
                 {waitlistPlace.status === 'promoted' ? 'Claim my spot' : 'View my waitlist'}
@@ -1225,8 +1226,15 @@ export default function BookingDrawerPanel() {
           ) : (
             <div>
               <p className={styles.drawerText}>
-                This session is full. Join the waitlist and we&apos;ll email you if a place opens.
+                {autoBookUntil
+                  ? <>This session is full. Join the waitlist and if a place opens on your turn, we&apos;ll book you in automatically.</>
+                  : <>This session is full. Join the waitlist and we&apos;ll email you if a place opens.</>}
               </p>
+              {autoBookUntil && (
+                <div className={styles.infoCard} style={{ fontSize: '14px', lineHeight: 1.5 }}>
+                  Until {formatDateTime(autoBookUntil, timeZone)}, a place that opens on your turn is booked for you with your pass or membership. After that, or if you don&apos;t have one for this class, we&apos;ll email you to claim it. Your card is never charged automatically. You can leave the waitlist any time.
+                </div>
+              )}
 
               {bookingOptions && bookingOptions.guest_bookings_enabled && bookingOptions.guest_max_per_booking > 0 && (
                 <div className={styles.infoCard}>
@@ -1264,8 +1272,10 @@ export default function BookingDrawerPanel() {
             <div className={`${styles.resultCircle} ${styles.resultCircleOutline}`}>{joinedWaitlistEntry.position}</div>
             <h3 className={styles.resultTitle}>You&apos;re on the waitlist</h3>
             <p className={styles.drawerText}>
-              You&apos;re #{joinedWaitlistEntry.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}.
-              If a place opens we&apos;ll email you so you can claim it. Nothing is charged until you do.
+              You&apos;re #{joinedWaitlistEntry.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}.{' '}
+              {autoBookUntil
+                ? <>If a place opens on your turn before {formatDateTime(autoBookUntil, timeZone)}, we&apos;ll book you in and let you know. If your plans change, leave the waitlist.</>
+                : <>If a place opens we&apos;ll email you so you can claim it. Nothing is charged until you do.</>}
             </p>
             <a href={`${accountHref}?tab=upcoming`} className={styles.blockBtn} style={{ display: 'block', textAlign: 'center' }}>
               View my waitlist

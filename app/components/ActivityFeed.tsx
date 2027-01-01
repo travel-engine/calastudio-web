@@ -112,7 +112,9 @@ function classSentence(e: ActivityEntry, currency: string, links: boolean): Reac
     case 'class_edited': return <>{actor} edited the class</>
     case 'class_rescheduled': return <>{actor} rescheduled the class</>
     case 'class_cancelled': return <>{actor} cancelled the class</>
-    case 'booked': return self ? <>{member} booked</> : <>{actor} added {member}</>
+    case 'booked':
+      if (e.channel === 'system') return <>{member}&apos;s booking was made</>
+      return self ? <>{member} booked</> : <>{actor} added {member}</>
     case 'booking_cancelled':
       if (studioCancel) return <>{member}&apos;s booking was cancelled with the class</>
       return self ? <>{member} cancelled their booking</> : <>{actor} cancelled {member}&apos;s booking</>
@@ -126,6 +128,7 @@ function classSentence(e: ActivityEntry, currency: string, links: boolean): Reac
     case 'waitlist_joined': return <>{member} joined the waitlist</>
     case 'waitlist_left': return <>{member} left the waitlist</>
     case 'waitlist_claimed': return <>{member} took a spot from the waitlist</>
+    case 'waitlist_auto_booked': return <>{member} was booked in from the waitlist automatically</>
     case 'waitlist_promoted': return <>{member} was offered a spot from the waitlist</>
     case 'waitlist_expired': return <>{member}&apos;s waitlist offer expired</>
     case 'waitlist_dead_zone': return <>{member}&apos;s waitlist place lapsed close to class time</>

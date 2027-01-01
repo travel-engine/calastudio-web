@@ -26,7 +26,7 @@ export default function Features() {
           <div className={styles.feature}>
             <svg {...icon}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="m9 12 2 2 4-4" /></svg>
             <h3>Full classes stay full</h3>
-            <p>When someone cancels, the next person on the waitlist is offered the spot by email or phone notification. You choose how close to class the offers stop.</p>
+            <p>When someone cancels, the next person on the waitlist is offered the spot, or booked straight in if you prefer, and told by email or phone notification. You choose how close to class that stops.</p>
           </div>
           <div className={styles.feature}>
             <svg {...icon}><path d="M19 5 5 19" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></svg>

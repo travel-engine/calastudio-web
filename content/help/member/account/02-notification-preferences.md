@@ -20,7 +20,7 @@ If your studio offers them, you can get notifications on your phone as well as e
 
 Under **Profile → Notifications**, turn each kind on or off:
 
-- **A waitlist spot opens**, so you can claim it before it goes
+- **A waitlist spot opens**, so you can claim it before it goes, or know you've been booked in
 - **Class reminders**, before each class you've booked
 - **Class cancelled or changed**: the time, the teacher or a cancellation
 - **Passes and payments**: credits about to expire, or a payment that didn't go through

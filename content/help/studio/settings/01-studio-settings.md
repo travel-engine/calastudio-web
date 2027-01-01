@@ -32,6 +32,9 @@ Studio-wide defaults that every session uses unless it sets its own:
 - **Booking closes (hours before)** — members can't book a class starting sooner than this
 - **Book up to (days ahead)** — how far ahead members can book
 - **Offer freed spots to the waitlist** — how close to the class a freed spot is still offered to people waiting: anywhere from right up to the start to 3 hours before. After that nobody is told, and the spot is left for walk-ins. It starts at 30 minutes before. A member who is offered a spot can claim it even after **Booking closes**
+- **Book the next person on the waitlist automatically** — off to start with. When it's on, a freed spot books in whoever joined the waitlist first, using their pass or membership, and tells them by email and phone notification. Cards are never charged. Someone without a suitable pass is offered the spot to claim instead
+  - **Book automatically** sets when this stops. The usual choice is **Until free cancellation ends**, so nobody is booked into a class they can't still cancel for free. After that, people are offered spots and claim them
+  - It applies to everyone already waiting, not only people who join after you turn it on
 - **Late cancellations forfeit the pass credit** — whether a member who cancels after the window has closed loses the credit
 
 See **Sessions → Cancellation policy** for how these combine with a session's own settings.
@@ -76,6 +79,18 @@ These are only sent for things members do themselves. When you add a member, mak
 Getting too many? Turn off new sign-ups and purchases first. Both also appear in the activity feed on your dashboard. Cancellations are also safe to turn off: when a spot opens up, the next person on the waitlist is offered it automatically.
 
 Click **Save** on the card after changing a switch.
+
+## Member Home animations
+
+Small yoga animations under the greeting on each member's Home page, like a dog doing downward dog or a headstand that doesn't quite work out. Tap any of them in the card to see it.
+
+- There's a new one each day, and **everyone sees the same one**, so it's something to chat about before class. It takes more than five weeks to get through them all. A few poses named after legends have a one-line story underneath.
+- It plays by itself the first time a member opens Home that day, then stays there for them to tap and play again. The sun salutation and the dancer keep going until they’re tapped.
+- **Every 100 classes**, a member gets their own instead: the headstand finally holds, with confetti.
+- None play while the Christmas or New Year greeting is showing.
+- If a member's phone is set to reduce motion, they see a still picture instead.
+
+They're switched on to start with. To stop them, turn off **Show animations to members** and click **Save**.
 
 ## Liability waiver
 

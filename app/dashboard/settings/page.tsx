@@ -15,6 +15,8 @@ import WidgetTab from './WidgetTab'
 import type { ThemeKey } from '@/lib/studioTheme'
 import { color, font, radius, space, tabularNums } from '@/lib/ui/tokens'
 import { appReminderOptions } from '@/lib/appReminder'
+import { ANIMATIONS } from '@/lib/homeAnimations'
+import YogaAnimation from '@/app/components/animations/YogaAnimation'
 import { Button, Chip, Modal, alertStyle, PageHeader, Toggle, buttonStyle, cardStyle, controlStyle, smallCapsStyle } from '@/app/components/admin'
 import ui from '@/app/components/admin/admin.module.css'
 import styles from '@/app/dashboard/dashboard.module.css'
@@ -85,6 +87,20 @@ const WAITLIST_CUTOFFS = [
   { minutes: 120, label: 'Until 2 hours before' },
   { minutes: 180, label: 'Until 3 hours before' },
 ]
+// When automatic waitlist booking stops. -1 = when the class's free cancellation ends.
+const AUTO_BOOK_CUTOFFS = [
+  { minutes: -1, label: 'Until free cancellation ends (recommended)' },
+  { minutes: 2880, label: 'Until 2 days before' },
+  { minutes: 1440, label: 'Until 1 day before' },
+  { minutes: 720, label: 'Until 12 hours before' },
+  { minutes: 360, label: 'Until 6 hours before' },
+  { minutes: 180, label: 'Until 3 hours before' },
+  { minutes: 60, label: 'Until 1 hour before' },
+  { minutes: 0, label: 'As late as spots are offered' },
+]
+const autoBookCutoffOptions = (current: number) =>
+  AUTO_BOOK_CUTOFFS.some(c => c.minutes === current) ? AUTO_BOOK_CUTOFFS
+    : [...AUTO_BOOK_CUTOFFS, { minutes: current, label: `Until ${current} minutes before` }]
 // The choices, plus the current value if it isn't one of them (set via the API).
 const waitlistCutoffOptions = (current: number) =>
   WAITLIST_CUTOFFS.some(c => c.minutes === current) ? WAITLIST_CUTOFFS
@@ -105,6 +121,8 @@ type FormState = {
   lateCancelCreditsForfeited: boolean; liabilityWaiverRequired: boolean
   // Minutes before class that freed spots stop being offered to the waitlist; 0 = right up to the start.
   waitlistCutoff: string
+  // Book the next person on the waitlist in by themselves, and when that stops (minutes before class).
+  waitlistAutoBook: boolean; waitlistAutoBookCutoff: string
   // Studio-wide guest defaults. Classes can override them, and passes/memberships override the class.
   guestsEnabled: boolean; guestMaxPerBooking: string; guestCreditsCost: string
   // Child = under this age, senior = this age and over; used with a member's date of birth.
@@ -117,6 +135,8 @@ type FormState = {
   // Emails to the studio's own address when a member does something (spec 07 §7.3, studio-facing).
   notifyMemberRegistered: boolean; notifyPassPurchased: boolean; notifyBookingCreated: boolean; notifyBookingCancelled: boolean
   // Push notifications to members' phones (spec 07 §7.10). null = the API doesn't have them yet.
+  // null = the API doesn't have this setting yet, so its card is hidden.
+  homeAnimations: boolean | null
   memberPushEnabled: boolean | null; lockInPromptsEnabled: boolean | null; pushReminderMinutes: string
 }
 type Key = keyof FormState
@@ -133,24 +153,25 @@ const EMPTY_FORM: FormState = {
   addressLine1: '', addressLine2: '', addressCity: '', addressState: '', addressPostcode: '',
   timezone: '', locale: '', country: '',
   cancellationHours: '', bookingWindowDays: '', minAdvanceBookingHours: '',
-  lateCancelCreditsForfeited: true, liabilityWaiverRequired: true, waitlistCutoff: '30',
+  lateCancelCreditsForfeited: true, liabilityWaiverRequired: true, waitlistCutoff: '30', waitlistAutoBook: false, waitlistAutoBookCutoff: '-1',
   guestsEnabled: false, guestMaxPerBooking: '1', guestCreditsCost: '1',
   childUnder: '16', seniorFrom: '65',
   roundingStep: '0.01', roundingMode: 'nearest',
   passExpiryDays: null,
   notifyMemberRegistered: true, notifyPassPurchased: true, notifyBookingCreated: true, notifyBookingCancelled: true,
-  memberPushEnabled: null, lockInPromptsEnabled: null, pushReminderMinutes: '120',
+  homeAnimations: null, memberPushEnabled: null, lockInPromptsEnabled: null, pushReminderMinutes: '120',
 }
 
 // Which fields each card saves. Every save still sends the whole organisation (see saveSection).
 const SECTION_KEYS = {
   profile: ['name', 'description', 'email', 'phone', 'addressLine1', 'addressLine2', 'addressCity', 'addressState', 'addressPostcode'],
   region: ['timezone', 'locale'],
-  policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited', 'waitlistCutoff'],
+  policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited', 'waitlistCutoff', 'waitlistAutoBook', 'waitlistAutoBookCutoff'],
   guests: ['guestsEnabled', 'guestMaxPerBooking', 'guestCreditsCost'],
   memberTypes: ['childUnder', 'seniorFrom'],
   rounding: ['roundingStep', 'roundingMode'],
   reminders: ['passExpiryDays'],
+  animations: ['homeAnimations'],
   push: ['memberPushEnabled', 'lockInPromptsEnabled', 'pushReminderMinutes'],
   notifications: ['notifyMemberRegistered', 'notifyPassPurchased', 'notifyBookingCreated', 'notifyBookingCancelled'],
   waiver: ['liabilityWaiverRequired'],
@@ -210,6 +231,8 @@ function orgBody(f: FormState) {
     min_advance_booking_hours: f.minAdvanceBookingHours !== '' ? parseInt(f.minAdvanceBookingHours, 10) : null,
     late_cancel_credits_forfeited: f.lateCancelCreditsForfeited,
     waitlist_dead_zone_minutes: parseInt(f.waitlistCutoff, 10),
+    waitlist_auto_promote: f.waitlistAutoBook,
+    waitlist_auto_promote_cutoff_minutes: parseInt(f.waitlistAutoBookCutoff, 10),
     liability_waiver_required: f.liabilityWaiverRequired,
     guest_bookings_enabled: f.guestsEnabled,
     guest_max_per_booking: Math.max(1, parseInt(f.guestMaxPerBooking, 10) || 1),
@@ -226,6 +249,7 @@ function orgBody(f: FormState) {
     ...(f.memberPushEnabled !== null
       ? { member_push_enabled: f.memberPushEnabled, push_reminder_minutes: Number.isNaN(parseInt(f.pushReminderMinutes, 10)) ? 120 : parseInt(f.pushReminderMinutes, 10) }
       : {}),
+    ...(f.homeAnimations !== null ? { home_animations_enabled: f.homeAnimations } : {}),
     ...(f.lockInPromptsEnabled !== null ? { lock_in_prompts_enabled: f.lockInPromptsEnabled } : {}),
   }
 }
@@ -242,6 +266,7 @@ const STUDIO_SECTIONS: { id: string; label: string }[] = [
   { id: 'memberTypes', label: 'Member types' },
   { id: 'rounding', label: 'Discount rounding' },
   { id: 'reminders', label: 'Pass reminders' },
+  { id: 'animations', label: 'Member Home animations' },
   { id: 'push', label: 'Member notifications' },
   { id: 'notifications', label: 'Emails to you' },
   { id: 'waiver', label: 'Liability waiver' },
@@ -446,6 +471,8 @@ function SettingsPageContent() {
         minAdvanceBookingHours: org.min_advance_booking_hours != null ? String(org.min_advance_booking_hours) : '',
         lateCancelCreditsForfeited: org.late_cancel_credits_forfeited ?? true,
         waitlistCutoff: String(org.waitlist_dead_zone_minutes ?? 30),
+        waitlistAutoBook: org.waitlist_auto_promote ?? false,
+        waitlistAutoBookCutoff: String(org.waitlist_auto_promote_cutoff_minutes ?? -1),
         liabilityWaiverRequired: org.liability_waiver_required ?? true,
         notifyMemberRegistered: org.notify_studio_on_member_registered ?? true,
         notifyPassPurchased: org.notify_studio_on_pass_purchased ?? true,
@@ -461,6 +488,7 @@ function SettingsPageContent() {
         passExpiryDays: Array.isArray(org.pass_expiry_reminder_days)
           ? [0, 1, 2].map(i => (org.pass_expiry_reminder_days[i] != null ? String(org.pass_expiry_reminder_days[i]) : ''))
           : null,
+        homeAnimations: typeof org.home_animations_enabled === 'boolean' ? org.home_animations_enabled : null,
         memberPushEnabled: typeof org.member_push_enabled === 'boolean' ? org.member_push_enabled : null,
         lockInPromptsEnabled: typeof org.lock_in_prompts_enabled === 'boolean' ? org.lock_in_prompts_enabled : null,
         pushReminderMinutes: String(org.push_reminder_minutes ?? 120),
@@ -1044,6 +1072,16 @@ function SettingsPageContent() {
                           {waitlistCutoffOptions(parseInt(form.waitlistCutoff, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
                         </select>
                       </Field>
+                      <Toggle checked={form.waitlistAutoBook} onChange={v => update('waitlistAutoBook', v)}
+                        label="Book the next person on the waitlist automatically" />
+                      {form.waitlistAutoBook && (
+                        <Field label="Book automatically" htmlFor="f-waitlist-auto" hint="Whoever joined the waitlist first is booked in with their pass or membership, and told by email (and phone notification, if they turned it on). Cards are never charged. Someone without a pass is offered the spot instead. After this time, everyone is offered spots and claims them.">
+                          <select id="f-waitlist-auto" value={form.waitlistAutoBookCutoff} onChange={e => update('waitlistAutoBookCutoff', e.target.value)}
+                            style={{ ...controlStyle, maxWidth: 420 }}>
+                            {autoBookCutoffOptions(parseInt(form.waitlistAutoBookCutoff, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
+                          </select>
+                        </Field>
+                      )}
                       <Toggle checked={form.lateCancelCreditsForfeited} onChange={v => update('lateCancelCreditsForfeited', v)}
                         label="Late cancellations forfeit the pass credit" />
                     </>
@@ -1116,6 +1154,25 @@ function SettingsPageContent() {
                       </div>
                     </>
                   ), 'reminders')}
+
+                  {form.homeAnimations !== null && sectionCard('animations', 'Member Home animations', 'A small, cheeky yoga animation under the greeting on the member’s Home page. There’s a new one each day, and everyone sees the same one, so it’s something to chat about before class.', (
+                    <>
+                      <Toggle checked={!!form.homeAnimations} onChange={v => update('homeAnimations', v)}
+                        label="Show animations to members" />
+                      <div>
+                        <p style={{ margin: '0 0 10px', fontSize: 14, color: color.muted }}>Tap one to play it.</p>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
+                          {ANIMATIONS.map(a => (
+                            <div key={a.id} style={{ border: `1px solid ${color.border}`, borderRadius: radius.control, padding: '8px 8px 10px', textAlign: 'center' }}>
+                              <YogaAnimation id={a.id} label={`Play ${a.label}`} tint={savedForm.brandColor} />
+                              <span style={{ fontSize: 13, color: color.ink2 }}>{a.label}</span>
+                              {'story' in a && <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: color.muted, lineHeight: 1.35 }}>{a.story}</span>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  ), 'animations')}
 
                   {form.memberPushEnabled !== null && sectionCard('push', 'Member notifications', 'Notifications on members’ phones, for members who turn them on in the studio app. Emails are still sent as well.', (
                     <>

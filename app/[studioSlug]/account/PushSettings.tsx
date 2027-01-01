@@ -15,7 +15,7 @@ import {
 // Hidden entirely when the API has no push key, or the studio has member push switched off.
 
 const TYPES: { key: PushPrefKey; label: string; hint: string }[] = [
-  { key: 'waitlist', label: 'A waitlist spot opens', hint: 'So you can claim it before it goes' },
+  { key: 'waitlist', label: 'A waitlist spot opens', hint: 'So you can claim it, or know you\'ve been booked in' },
   { key: 'reminders', label: 'Class reminders', hint: "Before each class you've booked" },
   { key: 'class_changes', label: 'Class cancelled or changed', hint: 'Time, teacher or cancellation' },
   { key: 'account', label: 'Passes and payments', hint: "Credits about to expire, a payment that didn't go through" },
