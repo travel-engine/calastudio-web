@@ -16,7 +16,7 @@ If you're paying with a pass, you'll see which passes the booking uses, how many
 
 ## Adding a guest to a booking you've already made
 
-1. Go to **My account → My bookings**
+1. Open your account. Your next class is on **Home**, and the rest are under **Upcoming**
 2. On the class, tap **+ Add a guest**
 3. If you have more than one pass that can pay for guests, choose which one under **Pay with**
 4. Choose how many guests, then tap **Add**

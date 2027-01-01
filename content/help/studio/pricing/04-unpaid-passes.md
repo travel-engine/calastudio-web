@@ -26,9 +26,9 @@ The other **Payment** choices are:
 
 ## Give a special price
 
-Admins and Super teachers can change the price when adding a pass, for example a seniors offer. Type the price in **Price**, then add a **Reason for the different price**, such as "Seniors offer, age 72". The reason is required and is shown on the pass and in the activity log.
+Admins and Super teachers can change the price when adding a pass, for example for a one-off offer. Type the price in **Price**, then add a **Reason for the different price**, such as "Agreed price for helping at the workshop". The reason is required and is shown on the pass and in the activity log.
 
-Leave **Price** blank to charge the pass's usual price.
+Leave **Price** blank to charge the usual price, including any discount the member gets. For a lower price that applies every time, such as for seniors, set up a discount instead: see **Discounts**.
 
 ## When they pay you in person: Mark as paid
 

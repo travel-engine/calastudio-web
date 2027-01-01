@@ -36,7 +36,7 @@ At the top: the session name, then chips for the status (Scheduled/Cancelled/Com
 | Button | What it does | Who can do it |
 |---|---|---|
 | **+ Add member** | Puts a member on the roster — see below | Everyone who can add to the roster |
-| **Export sign-in sheet** | Downloads the roster as a CSV to print or keep (shown once someone is booked) | Everyone who can see the roster |
+| **Export sign-in sheet** (an icon, not shown on phones) | Downloads the roster as a CSV to print or keep (shown once someone is booked) | Everyone who can see the roster |
 | **Edit class** | Change the date, start/end time, capacity, or teacher for this class only | Admin, Super teacher, and Teacher (their own classes) |
 | **Cancel class** | Cancels the whole class — see below | Admin, Super teacher, and Teacher (their own classes) |
 
@@ -45,8 +45,6 @@ At the top: the session name, then chips for the status (Scheduled/Cancelled/Com
 - **Same as session (…)**: whoever teaches the session, now or later. If the session's teacher changes, this date follows. This is the default.
 - **A named teacher**: that teacher for this date only, for example a substitute. Changing the session's teacher later doesn't touch it.
 - **No teacher**: nobody is shown as teaching this date, even though the session has a teacher. The session's own teacher can still open this date and its roster, so they can help arrange cover. They see it labelled **No teacher assigned**, with a note that they're not down to teach it. To take a teacher off the session completely, change the teacher on the session instead.
-
-Under the header, a summary strip shows **Booked** (against capacity, e.g. `5 / 12`), **Checked in**, **Guests**, **On waitlist**, and — when your studio requires a waiver — **Waiver to sort**, the number of booked members who haven't signed the current waiver.
 
 What the roster shows also depends on role — see **Team → Teacher roles** for the full breakdown. Admin, Super teacher, and Teacher see full member detail (name, email, payment); Basic teacher and Front desk see names only, with no contact or financial information.
 
@@ -87,6 +85,8 @@ Each row shows the member, how they paid (pass, card, comp, or free), and any gu
 |---|---|---|
 | **Check in** | Marks the member as having shown up. The button turns into the time they were checked in — click that to undo an accidental tap | Everyone who can see the roster |
 | **Cancel** | Cancels the booking, including any guests on it. Pass credits are returned automatically if the studio's cancellation policy allows it | Admin, Super teacher only |
+
+Check everyone in, even regulars. Only checked-in classes count towards **loyalty discounts**, the attendance leaderboard and milestones.
 
 If someone brought guests, each guest has their own line under the member (**Guest 1**, **Guest 2**) with their own **Check in** and **Cancel** — see **Members → Guest bookings** for how those work.
 

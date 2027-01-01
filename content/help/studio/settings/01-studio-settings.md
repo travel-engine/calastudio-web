@@ -6,7 +6,7 @@ order: 1
 
 # Studio settings
 
-**Settings** in the sidebar has three tabs: **Studio**, covered here, **Booking page** — see **Booking page settings** — and **Plan & billing**, see **Plan & billing**. Only **Admin** can open Settings.
+**Settings** in the sidebar has several tabs. This article covers **Studio**. For the others, see **Booking page settings**, **Add booking to your website** and **Plan & billing**. Only **Admin** can open Settings.
 
 The Studio tab is a set of cards with a list of them on the left — click a name to jump to it. **Each card saves on its own**: its **Save** button lights up once you change something in that card, and **Discard** puts it back. Saving one card never saves half-finished edits in another.
 
@@ -35,6 +35,32 @@ Studio-wide defaults that every session uses unless it sets its own:
 - **Late cancellations forfeit the pass credit** — whether a member who cancels after the window has closed loses the credit
 
 See **Sessions → Cancellation policy** for how these combine with a session's own settings.
+
+## Guests
+
+Whether members can bring guests, how many, and the credits each guest uses. A class or a pass can have its own setting. See **Members → Guest bookings**.
+
+## Member types
+
+Used for discounts. Set the age a member counts as a **child** (under 16 to start with) and as a **senior** (65 and over to start with). A member's type follows their date of birth, so it changes by itself on their birthday.
+
+Students and concession card holders are set by you, on the member's page under **Edit details**. A type you set always wins over their date of birth.
+
+## Discount rounding
+
+Rounds the prices your discounts work out, for example to the nearest dollar. Normal prices, and discounts with a set price, are never rounded. See **Pricing → Discounts**.
+
+## Pass reminders
+
+Emails members whose passes are about to expire with classes still on them. Choose up to three reminders, in days before expiry. They go out at 9am. Single-class passes are left out. Leave every box empty to turn reminders off.
+
+## Member notifications
+
+Notifications on members' phones, for members who turn them on. Emails are still sent as well.
+
+- **Let members turn on notifications:** the main switch for your studio
+- **App reminder:** how long before a class the reminder goes. A class can have its own time
+- **Offer the next class after each class:** 10 minutes after a class ends, members are offered the next one with a **Book it** button, if it has space and they aren't already booked
 
 ## Emails to you
 
