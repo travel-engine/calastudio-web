@@ -36,7 +36,7 @@ Moving from another booking system? **Import CSV** (Admin only) brings your memb
 - **Pass columns** (one per pass, named exactly like the pass): the classes they have left, or **yes** for an unlimited pass. Leave blank if they don't have it. The pass is added with no payment recorded (they paid your old system)
 - **"… expiry" columns:** when that pass runs out. Leave blank to use the pass's usual expiry, counted from today
 - **All dates as yyyy-mm-dd**, for example 2026-11-19. Excel sometimes changes dates to 19/11/2026 when it saves, so check before uploading
-- **gender** must be male, female, other or prefer_not_to_say; **person_type** must be adult, child, senior or student. Capitals don't matter
+- **gender** must be male, female, other or prefer_not_to_say; **person_type** must be adult, child, senior, student or concession. Capitals don't matter
 
 Spreadsheets saved from Excel, with accented names like Lomé, are read correctly.
 

@@ -5,7 +5,7 @@ import { Button, CheckRow, Field, Modal, Segmented, alertStyle, controlStyle } f
 import { DISCOUNT_WHO, LOYALTY, type MemberDiscount } from '@/lib/discounts'
 import { color, space } from '@/lib/ui/tokens'
 
-const DEFAULT_NAMES: Record<string, string> = { senior: 'Senior discount', child: 'Child discount', student: 'Student discount', adult: 'Adult discount', [LOYALTY]: 'Loyalty discount' }
+const DEFAULT_NAMES: Record<string, string> = { concession: 'Concession card discount', senior: 'Senior discount', child: 'Child discount', student: 'Student discount', adult: 'Adult discount', [LOYALTY]: 'Loyalty discount' }
 
 const RESULTS = [
   { value: 'percent_discount', label: 'Percent off' },

@@ -11,6 +11,7 @@ import {
   ChartFrame, ReportState, type Col, AXIS, GRID, tilesGrid, monthLabel, tooltipStyle,
 } from './lib'
 import { formatShortDate } from '@/lib/dates'
+import { memberTypeLabel } from '@/lib/memberTypes'
 import AttendanceMilestones from './AttendanceMilestones'
 
 interface MonthlyGrowth { month: string; new_members: number; total_members: number }
@@ -81,7 +82,7 @@ export default function MembersTab({ ctx, range }: { ctx: OrgCtx; range: Range }
 
       <div className={styles.cols2}>
         <Panel title="By person type">
-          <RankedList items={data.person_types.map(p => ({ label: cap(p.person_type) || 'Unspecified', value: p.count }))} />
+          <RankedList items={data.person_types.map(p => ({ label: p.person_type === 'concession' ? memberTypeLabel(p.person_type) : cap(p.person_type) || 'Unspecified', value: p.count }))} />
         </Panel>
         <Panel title="Top by spend">
           <RankedList

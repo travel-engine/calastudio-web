@@ -1,6 +1,6 @@
 ---
 title: Discounts
-description: Lower pass prices for seniors, children, students and loyal members
+description: Lower pass prices for seniors, children, students, concession card holders and loyal members
 order: 6
 ---
 
@@ -10,10 +10,16 @@ Set these under **Revenue → Discounts**. They lower the price of passes. Membe
 
 ## Who can get one
 
-- **Seniors, children, students or adults**, by member type
+- **Seniors, children, students, concession card holders or adults**, by member type
 - **Loyal members**, by classes attended. For example, 1% off for every 100 classes, up to 10%: a member with 320 classes gets 3% off. Classes from before CalaStudio count, and the discount goes up by itself
 
 Each discount can cover all passes or only the ones you choose.
+
+## Concession card holders
+
+Check the member's card, then open their page, click **Edit details** and set **Member type** to **Concession card holder**. Members can't set this themselves. CalaStudio doesn't track when a card expires, so change the type back when it does.
+
+Each member has one type. A senior set to Concession card holder gets your concession discount, not your senior one. Loyalty discounts still apply.
 
 ## When more than one fits
 
