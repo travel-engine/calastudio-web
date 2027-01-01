@@ -26,6 +26,7 @@ export interface DiscountSettings { combine: DiscountCombine; max_percent: numbe
 export const DISCOUNT_WHO = [
   { value: 'senior', label: 'Seniors' }, { value: 'child', label: 'Children' },
   { value: 'student', label: 'Students' }, { value: 'adult', label: 'Adults' },
+  { value: 'concession', label: 'Concession card holders' },
   { value: LOYALTY, label: 'Loyal members (by classes attended)' },
 ]
 

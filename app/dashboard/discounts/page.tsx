@@ -115,7 +115,7 @@ export default function DiscountsPage() {
             {discounts.length === 0 ? (
               <Card>
                 <EmptyState icon={<BadgePercent size={22} strokeWidth={1.8} />}
-                  message="Give seniors, students, children or loyal members a lower price on passes. They see it online, and staff see it when they add a pass."
+                  message="Give seniors, students, children, concession card holders or loyal members a lower price on passes. They see it online, and staff see it when they add a pass."
                   action={canEdit ? <Button variant="primary" onClick={() => setEditing('new')}>Create a discount</Button> : undefined} />
               </Card>
             ) : (
