@@ -42,7 +42,7 @@ The easiest way is from the member's own page: open them from **Members** and cl
 - **No payment (comp / promo):** a free pass
 - **Cash**, **Bank transfer**, **Credit card**, **Debit card** or **Gift card:** they've already paid, and it's recorded in their orders
 
-Admins and Super teachers can also set a different **Price** with a reason, for example a seniors offer.
+If the member gets a discount, such as senior or loyalty, the price already includes it and you'll see why. See **Discounts**. Admins and Super teachers can also set a different **Price** with a reason.
 
 You can also issue a pass from **Passes** → **Issued to members** → **+ Issue a pass**: search for the member, choose the pass type and an optional **Effective from** date, and click **Issue pass**.
 

@@ -11,7 +11,7 @@ Set these under **Revenue → Discounts**. They lower the price of passes. Membe
 ## Who can get one
 
 - **Seniors, children, students, concession card holders or adults**, by member type
-- **Loyal members**, by classes attended. For example, 1% off for every 100 classes, up to 10%: a member with 320 classes gets 3% off. Classes from before CalaStudio count, and the discount goes up by itself
+- **Loyal members**, by classes attended. For example, 1% off for every 100 classes, up to 10%: a member with 320 classes gets 3% off. Classes from before CalaStudio count, and the discount goes up by itself. Only classes they were **checked in** to count, so check everyone in
 
 Each discount can cover all passes or only the ones you choose.
 

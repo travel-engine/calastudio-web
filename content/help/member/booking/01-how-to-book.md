@@ -37,7 +37,12 @@ If you don't have a pass, you can pay the drop-in price by card. Your payment de
 
 ## After booking
 
-Your booking appears in **My bookings**. If you booked an online session, your join link will either be in the confirmation email or sent 15 minutes before the session starts.
+Your booking appears on **Home** and under **Upcoming** in your account. If you booked an online session, your join link will either be in the confirmation email or sent 15 minutes before the session starts.
+
+## Booking your next class from Home
+
+When you're signed in, **Home** in your account shows your next classes, the passes you have left, and **Book a class** with the next classes coming up. After a class, you may also be offered next week's class with a **Book it** button.
+
 ## Adding a class to your calendar
 
 Once you're booked, tap **Apple / Outlook** or **Google Calendar** under **Add to your calendar** on the booking screen. You can also do it later: under **Upcoming** in your account, tap **Add to calendar** on the class.
