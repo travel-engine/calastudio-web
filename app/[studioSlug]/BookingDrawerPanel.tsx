@@ -1272,7 +1272,7 @@ export default function BookingDrawerPanel() {
             <div className={`${styles.resultCircle} ${styles.resultCircleOutline}`}>{joinedWaitlistEntry.position}</div>
             <h3 className={styles.resultTitle}>You&apos;re on the waitlist</h3>
             <p className={styles.drawerText}>
-              You&apos;re #{joinedWaitlistEntry.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}.
+              You&apos;re #{joinedWaitlistEntry.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}.{' '}
               {autoBookUntil
                 ? <>If a place opens on your turn before {formatDateTime(autoBookUntil, timeZone)}, we&apos;ll book you in and let you know. If your plans change, leave the waitlist.</>
                 : <>If a place opens we&apos;ll email you so you can claim it. Nothing is charged until you do.</>}
