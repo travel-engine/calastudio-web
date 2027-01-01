@@ -85,6 +85,20 @@ const WAITLIST_CUTOFFS = [
   { minutes: 120, label: 'Until 2 hours before' },
   { minutes: 180, label: 'Until 3 hours before' },
 ]
+// When automatic waitlist booking stops. -1 = when the class's free cancellation ends.
+const AUTO_BOOK_CUTOFFS = [
+  { minutes: -1, label: 'Until free cancellation ends (recommended)' },
+  { minutes: 2880, label: 'Until 2 days before' },
+  { minutes: 1440, label: 'Until 1 day before' },
+  { minutes: 720, label: 'Until 12 hours before' },
+  { minutes: 360, label: 'Until 6 hours before' },
+  { minutes: 180, label: 'Until 3 hours before' },
+  { minutes: 60, label: 'Until 1 hour before' },
+  { minutes: 0, label: 'As late as spots are offered' },
+]
+const autoBookCutoffOptions = (current: number) =>
+  AUTO_BOOK_CUTOFFS.some(c => c.minutes === current) ? AUTO_BOOK_CUTOFFS
+    : [...AUTO_BOOK_CUTOFFS, { minutes: current, label: `Until ${current} minutes before` }]
 // The choices, plus the current value if it isn't one of them (set via the API).
 const waitlistCutoffOptions = (current: number) =>
   WAITLIST_CUTOFFS.some(c => c.minutes === current) ? WAITLIST_CUTOFFS
@@ -105,6 +119,8 @@ type FormState = {
   lateCancelCreditsForfeited: boolean; liabilityWaiverRequired: boolean
   // Minutes before class that freed spots stop being offered to the waitlist; 0 = right up to the start.
   waitlistCutoff: string
+  // Book the next person on the waitlist in by themselves, and when that stops (minutes before class).
+  waitlistAutoBook: boolean; waitlistAutoBookCutoff: string
   // Studio-wide guest defaults. Classes can override them, and passes/memberships override the class.
   guestsEnabled: boolean; guestMaxPerBooking: string; guestCreditsCost: string
   // Child = under this age, senior = this age and over; used with a member's date of birth.
@@ -133,7 +149,7 @@ const EMPTY_FORM: FormState = {
   addressLine1: '', addressLine2: '', addressCity: '', addressState: '', addressPostcode: '',
   timezone: '', locale: '', country: '',
   cancellationHours: '', bookingWindowDays: '', minAdvanceBookingHours: '',
-  lateCancelCreditsForfeited: true, liabilityWaiverRequired: true, waitlistCutoff: '30',
+  lateCancelCreditsForfeited: true, liabilityWaiverRequired: true, waitlistCutoff: '30', waitlistAutoBook: false, waitlistAutoBookCutoff: '-1',
   guestsEnabled: false, guestMaxPerBooking: '1', guestCreditsCost: '1',
   childUnder: '16', seniorFrom: '65',
   roundingStep: '0.01', roundingMode: 'nearest',
@@ -146,7 +162,7 @@ const EMPTY_FORM: FormState = {
 const SECTION_KEYS = {
   profile: ['name', 'description', 'email', 'phone', 'addressLine1', 'addressLine2', 'addressCity', 'addressState', 'addressPostcode'],
   region: ['timezone', 'locale'],
-  policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited', 'waitlistCutoff'],
+  policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited', 'waitlistCutoff', 'waitlistAutoBook', 'waitlistAutoBookCutoff'],
   guests: ['guestsEnabled', 'guestMaxPerBooking', 'guestCreditsCost'],
   memberTypes: ['childUnder', 'seniorFrom'],
   rounding: ['roundingStep', 'roundingMode'],
@@ -210,6 +226,8 @@ function orgBody(f: FormState) {
     min_advance_booking_hours: f.minAdvanceBookingHours !== '' ? parseInt(f.minAdvanceBookingHours, 10) : null,
     late_cancel_credits_forfeited: f.lateCancelCreditsForfeited,
     waitlist_dead_zone_minutes: parseInt(f.waitlistCutoff, 10),
+    waitlist_auto_promote: f.waitlistAutoBook,
+    waitlist_auto_promote_cutoff_minutes: parseInt(f.waitlistAutoBookCutoff, 10),
     liability_waiver_required: f.liabilityWaiverRequired,
     guest_bookings_enabled: f.guestsEnabled,
     guest_max_per_booking: Math.max(1, parseInt(f.guestMaxPerBooking, 10) || 1),
@@ -446,6 +464,8 @@ function SettingsPageContent() {
         minAdvanceBookingHours: org.min_advance_booking_hours != null ? String(org.min_advance_booking_hours) : '',
         lateCancelCreditsForfeited: org.late_cancel_credits_forfeited ?? true,
         waitlistCutoff: String(org.waitlist_dead_zone_minutes ?? 30),
+        waitlistAutoBook: org.waitlist_auto_promote ?? false,
+        waitlistAutoBookCutoff: String(org.waitlist_auto_promote_cutoff_minutes ?? -1),
         liabilityWaiverRequired: org.liability_waiver_required ?? true,
         notifyMemberRegistered: org.notify_studio_on_member_registered ?? true,
         notifyPassPurchased: org.notify_studio_on_pass_purchased ?? true,
@@ -1044,6 +1064,16 @@ function SettingsPageContent() {
                           {waitlistCutoffOptions(parseInt(form.waitlistCutoff, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
                         </select>
                       </Field>
+                      <Toggle checked={form.waitlistAutoBook} onChange={v => update('waitlistAutoBook', v)}
+                        label="Book the next person on the waitlist automatically" />
+                      {form.waitlistAutoBook && (
+                        <Field label="Book automatically" htmlFor="f-waitlist-auto" hint="Whoever joined the waitlist first is booked in with their pass or membership, and told by email (and phone notification, if they turned it on). Cards are never charged. Someone without a pass is offered the spot instead. After this time, everyone is offered spots and claims them.">
+                          <select id="f-waitlist-auto" value={form.waitlistAutoBookCutoff} onChange={e => update('waitlistAutoBookCutoff', e.target.value)}
+                            style={{ ...controlStyle, maxWidth: 420 }}>
+                            {autoBookCutoffOptions(parseInt(form.waitlistAutoBookCutoff, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
+                          </select>
+                        </Field>
+                      )}
                       <Toggle checked={form.lateCancelCreditsForfeited} onChange={v => update('lateCancelCreditsForfeited', v)}
                         label="Late cancellations forfeit the pass credit" />
                     </>
