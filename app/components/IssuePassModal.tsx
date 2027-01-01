@@ -171,7 +171,7 @@ export default function IssuePassModal({ api, memberId, memberName, permissions,
               {prices === 'failed' && <span role="alert" style={{ fontSize: 14, color: color.warnInk }}>Couldn&apos;t check this member&apos;s discounts. This is the normal price.</span>}
               {known?.member_type_review && !!mine?.checks.length && (
                 <span style={{ fontSize: 14, color: color.warnInk }}>
-                  {known.member_type_review === 'missing' ? 'No member type set, so no discount applies. Set it under Edit details.' : "Set to Adult, but their date of birth doesn't match. Check it under Edit details."}
+                  {known.member_type_review === 'missing' ? 'No member type set, so senior, child and student discounts aren\'t used. Set it under Edit details.' : "Set to Adult, but their date of birth doesn't match. Check it under Edit details."}
                 </span>
               )}
               {!!mine?.checks.length && (
