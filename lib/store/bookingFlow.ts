@@ -246,5 +246,11 @@ export const useBookingFlow = create<BookingFlowState>((set) => ({
   // Reactive fallback — a normal booking attempt just lost the capacity race, so treat it the same
   // as if the occurrence had been full from the start rather than dead-ending on a raw error.
   goToWaitlist: () => set({ joiningWaitlist: true, step: 'waitlist' }),
-  setJoinedWaitlist: (joinedWaitlistEntry) => set({ joinedWaitlistEntry, step: 'waitlist-joined' }),
+  setJoinedWaitlist: (joinedWaitlistEntry) => set((s) => {
+    // Same for the waitlist: the card behind the drawer flips to "On waitlist".
+    if (s.occurrence) {
+      useMemberSchedule.getState().addWaitlist(s.occurrence.occurrence_id, { ...joinedWaitlistEntry, status: 'waiting' })
+    }
+    return { joinedWaitlistEntry, step: 'waitlist-joined' }
+  }),
 }))

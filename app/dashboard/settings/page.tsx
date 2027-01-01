@@ -75,6 +75,21 @@ const smallLinkButton: React.CSSProperties = {
   background: 'none', border: 0, padding: '6px 0', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer',
 }
 
+const WAITLIST_CUTOFFS = [
+  { minutes: 0, label: 'Right up to the start' },
+  { minutes: 5, label: 'Until 5 minutes before' },
+  { minutes: 10, label: 'Until 10 minutes before' },
+  { minutes: 15, label: 'Until 15 minutes before' },
+  { minutes: 30, label: 'Until 30 minutes before' },
+  { minutes: 60, label: 'Until 1 hour before' },
+  { minutes: 120, label: 'Until 2 hours before' },
+  { minutes: 180, label: 'Until 3 hours before' },
+]
+// The choices, plus the current value if it isn't one of them (set via the API).
+const waitlistCutoffOptions = (current: number) =>
+  WAITLIST_CUTOFFS.some(c => c.minutes === current) ? WAITLIST_CUTOFFS
+    : [...WAITLIST_CUTOFFS, { minutes: current, label: `Until ${current} minutes before` }].sort((a, b) => a.minutes - b.minutes)
+
 type FormState = {
   name: string; description: string; email: string; phone: string
   logoUrl: string; bannerUrl: string; brandColor: string; theme: string
@@ -88,6 +103,8 @@ type FormState = {
   timezone: string; locale: string; country: string
   cancellationHours: string; bookingWindowDays: string; minAdvanceBookingHours: string
   lateCancelCreditsForfeited: boolean; liabilityWaiverRequired: boolean
+  // Minutes before class that freed spots stop being offered to the waitlist; 0 = right up to the start.
+  waitlistCutoff: string
   // Studio-wide guest defaults. Classes can override them, and passes/memberships override the class.
   guestsEnabled: boolean; guestMaxPerBooking: string; guestCreditsCost: string
   // Child = under this age, senior = this age and over; used with a member's date of birth.
@@ -116,7 +133,7 @@ const EMPTY_FORM: FormState = {
   addressLine1: '', addressLine2: '', addressCity: '', addressState: '', addressPostcode: '',
   timezone: '', locale: '', country: '',
   cancellationHours: '', bookingWindowDays: '', minAdvanceBookingHours: '',
-  lateCancelCreditsForfeited: true, liabilityWaiverRequired: true,
+  lateCancelCreditsForfeited: true, liabilityWaiverRequired: true, waitlistCutoff: '30',
   guestsEnabled: false, guestMaxPerBooking: '1', guestCreditsCost: '1',
   childUnder: '16', seniorFrom: '65',
   roundingStep: '0.01', roundingMode: 'nearest',
@@ -129,7 +146,7 @@ const EMPTY_FORM: FormState = {
 const SECTION_KEYS = {
   profile: ['name', 'description', 'email', 'phone', 'addressLine1', 'addressLine2', 'addressCity', 'addressState', 'addressPostcode'],
   region: ['timezone', 'locale'],
-  policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited'],
+  policy: ['cancellationHours', 'bookingWindowDays', 'minAdvanceBookingHours', 'lateCancelCreditsForfeited', 'waitlistCutoff'],
   guests: ['guestsEnabled', 'guestMaxPerBooking', 'guestCreditsCost'],
   memberTypes: ['childUnder', 'seniorFrom'],
   rounding: ['roundingStep', 'roundingMode'],
@@ -192,6 +209,7 @@ function orgBody(f: FormState) {
     booking_window_days: f.bookingWindowDays !== '' ? parseInt(f.bookingWindowDays, 10) : null,
     min_advance_booking_hours: f.minAdvanceBookingHours !== '' ? parseInt(f.minAdvanceBookingHours, 10) : null,
     late_cancel_credits_forfeited: f.lateCancelCreditsForfeited,
+    waitlist_dead_zone_minutes: parseInt(f.waitlistCutoff, 10),
     liability_waiver_required: f.liabilityWaiverRequired,
     guest_bookings_enabled: f.guestsEnabled,
     guest_max_per_booking: Math.max(1, parseInt(f.guestMaxPerBooking, 10) || 1),
@@ -427,6 +445,7 @@ function SettingsPageContent() {
         bookingWindowDays: org.booking_window_days != null ? String(org.booking_window_days) : '',
         minAdvanceBookingHours: org.min_advance_booking_hours != null ? String(org.min_advance_booking_hours) : '',
         lateCancelCreditsForfeited: org.late_cancel_credits_forfeited ?? true,
+        waitlistCutoff: String(org.waitlist_dead_zone_minutes ?? 30),
         liabilityWaiverRequired: org.liability_waiver_required ?? true,
         notifyMemberRegistered: org.notify_studio_on_member_registered ?? true,
         notifyPassPurchased: org.notify_studio_on_pass_purchased ?? true,
@@ -1018,6 +1037,12 @@ function SettingsPageContent() {
                       </div>
                       <Field label="Book up to (days ahead)" htmlFor="f-window" hint="How far ahead members can book.">
                         <Input id="f-window" type="number" min="0" value={form.bookingWindowDays} onChange={e => update('bookingWindowDays', e.target.value)} style={{ maxWidth: 200 }} />
+                      </Field>
+                      <Field label="Offer freed spots to the waitlist" htmlFor="f-waitlist" hint="When someone cancels a full class, everyone waiting is told by email (and phone notification, if they turned it on). After this time a freed spot is left for walk-ins and nobody is told.">
+                        <select id="f-waitlist" value={form.waitlistCutoff} onChange={e => update('waitlistCutoff', e.target.value)}
+                          style={{ ...controlStyle, maxWidth: 320 }}>
+                          {waitlistCutoffOptions(parseInt(form.waitlistCutoff, 10)).map(c => <option key={c.minutes} value={String(c.minutes)}>{c.label}</option>)}
+                        </select>
                       </Field>
                       <Toggle checked={form.lateCancelCreditsForfeited} onChange={v => update('lateCancelCreditsForfeited', v)}
                         label="Late cancellations forfeit the pass credit" />

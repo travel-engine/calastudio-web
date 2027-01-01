@@ -144,6 +144,8 @@ export default function BookingDrawerPanel() {
   const [optionsLoading, setOptionsLoading] = useState(false)
   const [note, setNote] = useState('')
   const [alreadyBooked, setAlreadyBooked] = useState(false)
+  // Their existing place on this class's waitlist, so the drawer doesn't offer to join it again.
+  const [waitlistPlace, setWaitlistPlace] = useState<{ status: 'waiting' | 'promoted'; position: number } | null>(null)
 
   // Guests — only honored by the free/pass-credit booking path (BookWithSuitablePassAsync); the
   // backend rejects a nonzero guest_count outright on the drop-in card payment-intent endpoint.
@@ -387,6 +389,7 @@ export default function BookingDrawerPanel() {
     setNote('')
     setWaitlistError('')
     setAlreadyBooked(false)
+    setWaitlistPlace(null)
     setGuestCount(0)
     setPreferPass(false)
     Promise.all([
@@ -396,7 +399,10 @@ export default function BookingDrawerPanel() {
       accessToken && orgId
         ? fetch(`${apiUrl}/api/organisations/${orgId}/members/me/bookings`, { headers: { Authorization: `Bearer ${accessToken}` } })
         : Promise.resolve(null),
-    ]).then(async ([optionsRes, bookingsRes]) => {
+      step === 'waitlist' && accessToken && orgId
+        ? fetch(`${apiUrl}/api/organisations/${orgId}/members/me/waitlist`, { headers: { Authorization: `Bearer ${accessToken}` } }).catch(() => null)
+        : Promise.resolve(null),
+    ]).then(async ([optionsRes, bookingsRes, waitlistRes]) => {
       if (cancelled) return
       // Opened with known auth (no register step) and the sign-in turned out to be dead.
       if (optionsRes.status === 401 || bookingsRes?.status === 401) { await handleDeadSession(); return }
@@ -407,6 +413,12 @@ export default function BookingDrawerPanel() {
         const existing = bookings.some((b: any) =>
           b.status === 'confirmed' && b.session_occurrence_id === occurrence.occurrence_id)
         if (existing) { setAlreadyBooked(true); return }
+      }
+      if (waitlistRes?.ok) {
+        const places: { session_occurrence_id: string; status: string; position: number; token_expires_at: string | null }[] = await waitlistRes.json()
+        const place = places.find(w => w.session_occurrence_id === occurrence.occurrence_id
+          && (w.status === 'waiting' || (w.status === 'promoted' && !!w.token_expires_at && new Date(w.token_expires_at) > new Date())))
+        if (place) { setWaitlistPlace({ status: place.status as 'waiting' | 'promoted', position: place.position }); return }
       }
 
       const data = await optionsRes.json()
@@ -1197,10 +1209,23 @@ export default function BookingDrawerPanel() {
                 View my bookings
               </a>
             </div>
+          ) : waitlistPlace ? (
+            <div className={styles.resultWrap}>
+              <div className={`${styles.resultCircle} ${styles.resultCircleOutline}`}>{waitlistPlace.status === 'promoted' ? '✓' : waitlistPlace.position}</div>
+              <h3 className={styles.resultTitle}>{waitlistPlace.status === 'promoted' ? 'A spot opened for you' : <>You&apos;re already on the waitlist</>}</h3>
+              <p className={styles.drawerText}>
+                {waitlistPlace.status === 'promoted'
+                  ? <>Claim it from your account before the offer runs out.</>
+                  : <>You&apos;re #{waitlistPlace.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}. We&apos;ll email you if a place opens.</>}
+              </p>
+              <a href={`${accountHref}?tab=upcoming`} className={styles.blockBtn} style={{ display: 'block', textAlign: 'center' }}>
+                {waitlistPlace.status === 'promoted' ? 'Claim my spot' : 'View my waitlist'}
+              </a>
+            </div>
           ) : (
             <div>
               <p className={styles.drawerText}>
-                This session is full. Join the waitlist and you&apos;ll be offered the first place that opens, by text and email.
+                This session is full. Join the waitlist and we&apos;ll email you if a place opens.
               </p>
 
               {bookingOptions && bookingOptions.guest_bookings_enabled && bookingOptions.guest_max_per_booking > 0 && (
@@ -1240,9 +1265,9 @@ export default function BookingDrawerPanel() {
             <h3 className={styles.resultTitle}>You&apos;re on the waitlist</h3>
             <p className={styles.drawerText}>
               You&apos;re #{joinedWaitlistEntry.position} in line for {occurrence.session_name} on {formatDateTime(occurrence.starts_at, timeZone)}.
-              If a place opens we&apos;ll hold it for you — nothing is charged until you accept.
+              If a place opens we&apos;ll email you so you can claim it. Nothing is charged until you do.
             </p>
-            <a href={accountHref} className={styles.blockBtn} style={{ display: 'block', textAlign: 'center' }}>
+            <a href={`${accountHref}?tab=upcoming`} className={styles.blockBtn} style={{ display: 'block', textAlign: 'center' }}>
               View my waitlist
             </a>
           </div>
