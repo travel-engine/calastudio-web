@@ -82,6 +82,9 @@ export interface BookingOptions {
   /** Most guests the member's passes cover together (credits drawn across passes), capped by
    *  guest_max_per_booking but not by spots. Null when no pass applies. */
   guest_max_with_passes?: number | null
+  // A spot freed before this time books the next person on the waitlist in by itself. Null = they're
+  // only offered it.
+  waitlist_auto_book_until?: string | null
   /** Which passes the booking would use for each guest count, chosen by the API exactly as booking
    *  does. credits_left is after the booking; null = unlimited. Absent on an older API. */
   pass_use?: {

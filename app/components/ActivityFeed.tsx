@@ -126,6 +126,7 @@ function classSentence(e: ActivityEntry, currency: string, links: boolean): Reac
     case 'waitlist_joined': return <>{member} joined the waitlist</>
     case 'waitlist_left': return <>{member} left the waitlist</>
     case 'waitlist_claimed': return <>{member} took a spot from the waitlist</>
+    case 'waitlist_auto_booked': return <>{member} was booked in from the waitlist automatically</>
     case 'waitlist_promoted': return <>{member} was offered a spot from the waitlist</>
     case 'waitlist_expired': return <>{member}&apos;s waitlist offer expired</>
     case 'waitlist_dead_zone': return <>{member}&apos;s waitlist place lapsed close to class time</>

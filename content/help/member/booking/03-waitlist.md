@@ -6,7 +6,7 @@ order: 3
 
 # Waitlist
 
-If a class is full, the booking page shows **Join waitlist** instead of **Book**. No payment is taken when you join — you're only charged (or a credit is used) once a spot actually opens up and you claim it.
+If a class is full, the booking page shows **Join waitlist** instead of **Book**. No payment is taken when you join — you're only charged (or a credit is used) once a spot actually opens up and you claim it, or you're booked in automatically (see below).
 
 ## Joining
 
@@ -17,7 +17,19 @@ If a class is full, the booking page shows **Join waitlist** instead of **Book**
 
 You'll see your position in line ("You're #3 on the waitlist") and get an email confirming you've joined. You can check your position anytime under **Upcoming** in your account. The schedule shows **On waitlist** beside the class too.
 
-## Getting promoted
+## Booked in automatically
+
+Some studios book the next person in by themselves when a spot frees up. If yours does, the **Join waitlist** screen says so and until when.
+
+- Spots go to whoever joined the waitlist first
+- Your membership or a pass credit is used, the same as booking normally. Your card is never charged
+- You'll get a **You're in from the waitlist** email, and a phone notification if you've turned them on
+- If you can't make it, cancel the booking under **Upcoming**. The email says until when that's free
+- If you don't have a pass or membership that covers the class, you're offered the spot to claim instead
+
+Plans changed before a spot opens? Leave the waitlist so you aren't booked in.
+
+## Getting offered a spot
 
 When a spot frees up — someone cancels, or doesn't claim their own hold in time — the studio's system offers it to the next eligible person in line:
 
